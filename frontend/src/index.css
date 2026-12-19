@@ -1,0 +1,267 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Système de design GTV Stock : identité Gabon Télévision.
+ *
+ * Trois couches de tokens :
+ *   1. primitives : valeurs brutes (canaux RVB, pour l'opacité Tailwind « bg-x/50 ») ;
+ *   2. sémantiques : rôle d'une valeur (surface, texte, accent…) ;
+ *   3. composants : boutons, champs, cartes, menu.
+ * Les composants ne lisent que les couches 2 et 3. Tailwind (tailwind.config.ts) expose les
+ * primitives sous les noms brand / slate / ciel / direct, si bien que les classes existantes
+ * (bg-brand-900, text-slate-500…) suivent la charte.
+ *
+ * Palette tirée du logo GTV (dégradé bleu roi → bleu clair) et du siège (verre bleu, rouge).
+ */
+
+@layer base {
+  :root {
+    /* ---- 1. Primitives ---- */
+    /* Bleu GTV : 500 = milieu du dégradé du logo, 600 = son bleu profond */
+    --p-bleu-50: 240 244 251;
+    --p-bleu-100: 221 230 245;
+    --p-bleu-200: 194 210 236;
+    --p-bleu-300: 151 178 222;
+    --p-bleu-400: 106 143 205;
+    --p-bleu-500: 70 119 190;
+    --p-bleu-600: 61 85 165;
+    --p-bleu-700: 47 67 137;
+    --p-bleu-800: 36 51 108;
+    --p-bleu-900: 26 37 80;
+    --p-bleu-950: 16 23 58;
+
+    /* Bleu ciel : facette claire du logo */
+    --p-ciel-100: 222 237 249;
+    --p-ciel-300: 169 205 236;
+    --p-ciel-400: 123 178 224;
+    --p-ciel-500: 79 149 210;
+
+    /* Encre : gris bleutés (remplacent les gris neutres) */
+    --p-encre-50: 245 247 250;
+    --p-encre-100: 236 239 244;
+    --p-encre-200: 220 225 233;
+    --p-encre-300: 195 202 214;
+    --p-encre-400: 146 156 173;
+    --p-encre-500: 103 114 133;
+    --p-encre-600: 76 86 104;
+    --p-encre-700: 56 65 82;
+    --p-encre-800: 37 44 58;
+    --p-encre-900: 22 27 38;
+    --p-encre-950: 12 15 23;
+
+    /* Rouge « direct » (ON AIR) : réservé aux alertes et aux retards */
+    --p-direct-50: 253 240 240;
+    --p-direct-100: 250 219 220;
+    --p-direct-500: 224 53 60;
+    --p-direct-600: 200 34 42;
+    --p-direct-700: 163 27 34;
+
+    --p-blanc: 255 255 255;
+
+    /* ---- 2. Sémantiques ---- */
+    --couleur-primaire: var(--p-bleu-600);
+    --couleur-primaire-fort: var(--p-bleu-700);
+    --couleur-primaire-doux: var(--p-bleu-50);
+    --couleur-accent: var(--p-ciel-400);
+    --couleur-alerte: var(--p-direct-600);
+
+    --couleur-fond: var(--p-encre-100);
+    --couleur-surface: var(--p-blanc);
+    --couleur-surface-creuse: var(--p-encre-50);
+    --couleur-bordure: var(--p-encre-200);
+    --couleur-bordure-forte: var(--p-encre-300);
+
+    --couleur-texte: var(--p-encre-800);
+    --couleur-texte-titre: var(--p-bleu-950);
+    --couleur-texte-doux: var(--p-encre-500);
+    --couleur-focus: var(--p-ciel-400);
+
+    --degrade-gtv: linear-gradient(90deg, rgb(var(--p-bleu-600)) 0%, rgb(var(--p-bleu-500)) 55%, rgb(var(--p-ciel-400)) 100%);
+
+    --police-texte: "Barlow", "Segoe UI", system-ui, sans-serif;
+    --police-titre: "Barlow Condensed", "Barlow", "Segoe UI", system-ui, sans-serif;
+
+    --rayon-controle: 4px;
+    --rayon-carte: 6px;
+    --rayon-pastille: 3px;
+    /* Coupe en biais reprise de la pointe du logo */
+    --biais: 10px;
+
+    /* ---- 3. Composants ---- */
+    --bouton-hauteur: 2.25rem;
+    --champ-hauteur: 2.375rem;
+    --menu-fond: var(--p-bleu-950);
+    --menu-texte: var(--p-bleu-200);
+    --menu-actif-fond: var(--p-bleu-600);
+    --menu-largeur: 15rem;
+    --entete-hauteur: 3.75rem;
+    --carte-ombre: 0 1px 2px rgb(var(--p-bleu-950) / 0.06);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    font-family: var(--police-texte);
+    background: rgb(var(--couleur-fond));
+    color: rgb(var(--couleur-texte));
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--police-titre);
+    color: rgb(var(--couleur-texte-titre));
+    letter-spacing: 0.01em;
+  }
+  ::selection {
+    background: rgb(var(--p-ciel-300));
+  }
+}
+
+@layer components {
+  /* ---- Boutons : angles nets, pas d'ombre ---- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-55;
+    min-height: var(--bouton-hauteur);
+    border-radius: var(--rayon-controle);
+    --tw-ring-color: rgb(var(--couleur-focus));
+  }
+  .btn-primary {
+    @apply btn text-white;
+    background: rgb(var(--couleur-primaire));
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: rgb(var(--couleur-primaire-fort));
+  }
+  .btn-secondary {
+    @apply btn border bg-white;
+    border-color: rgb(var(--couleur-bordure-forte));
+    color: rgb(var(--p-bleu-800));
+  }
+  .btn-secondary:hover:not(:disabled) {
+    border-color: rgb(var(--p-bleu-400));
+    background: rgb(var(--couleur-primaire-doux));
+  }
+  .btn-danger {
+    @apply btn text-white;
+    background: rgb(var(--p-direct-600));
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: rgb(var(--p-direct-700));
+  }
+  .btn-success {
+    @apply btn bg-emerald-600 text-white hover:bg-emerald-700;
+  }
+  .btn-warning {
+    @apply btn bg-orange-500 text-white hover:bg-orange-600;
+  }
+  .btn-ghost {
+    @apply btn text-slate-600 hover:bg-slate-100 hover:text-brand-800;
+  }
+  .btn-sm {
+    @apply px-3 text-xs;
+    min-height: 1.875rem;
+  }
+
+  /* ---- Champs ---- */
+  .input {
+    @apply block w-full border bg-white px-3 text-sm placeholder:text-slate-400 focus:outline-none disabled:bg-slate-100;
+    min-height: var(--champ-hauteur);
+    border-radius: var(--rayon-controle);
+    border-color: rgb(var(--couleur-bordure-forte));
+    color: rgb(var(--couleur-texte));
+  }
+  textarea.input {
+    @apply py-2;
+  }
+  .input:focus {
+    border-color: rgb(var(--couleur-primaire));
+    box-shadow: 0 0 0 3px rgb(var(--couleur-focus) / 0.35);
+  }
+  .input-error {
+    border-color: rgb(var(--p-direct-500));
+  }
+  .input-error:focus {
+    border-color: rgb(var(--p-direct-600));
+    box-shadow: 0 0 0 3px rgb(var(--p-direct-500) / 0.2);
+  }
+  .label {
+    @apply mb-1 block text-sm font-semibold text-slate-700;
+  }
+
+  /* ---- Cartes ---- */
+  .card {
+    @apply border bg-white;
+    border-color: rgb(var(--couleur-bordure));
+    border-radius: var(--rayon-carte);
+    box-shadow: var(--carte-ombre);
+  }
+
+  /* ---- Tableaux ---- */
+  .table-base {
+    @apply min-w-full text-sm;
+  }
+  .table-base thead th {
+    @apply px-4 py-2.5 text-left text-[13px] font-semibold uppercase text-slate-500;
+    font-family: var(--police-titre);
+    letter-spacing: 0.06em;
+    background: rgb(var(--couleur-surface-creuse));
+    border-bottom: 2px solid rgb(var(--couleur-bordure));
+  }
+  .table-base tbody td {
+    @apply whitespace-nowrap px-4 py-2.5 text-slate-700;
+  }
+  .table-base tbody tr {
+    @apply border-t border-slate-100;
+  }
+  .table-base tbody tr:hover {
+    background: rgb(var(--couleur-primaire-doux) / 0.6);
+  }
+
+  /* ---- Éléments d'identité ---- */
+  /* Filet dégradé du logo (haut de l'en-tête, haut des fenêtres) */
+  .filet-gtv {
+    background: var(--degrade-gtv);
+  }
+  /* Titre condensé en capitales (sections, indicateurs) */
+  .titre-section {
+    font-family: var(--police-titre);
+    @apply text-[13px] font-semibold uppercase;
+    letter-spacing: 0.08em;
+  }
+  /* Chiffres alignés (compteurs, horloge) */
+  .chiffres {
+    font-family: var(--police-titre);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Coupe en biais à droite, comme la pointe du logo */
+  .coupe-biais {
+    clip-path: polygon(0 0, 100% 0, calc(100% - var(--biais)) 100%, 0 100%);
+  }
+}
+
+/* ---- Impression des étiquettes, bons et rapports ---- */
+#zone-impression {
+  display: none;
+}
+@media print {
+  #root {
+    display: none !important;
+  }
+  #zone-impression {
+    display: block !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    font-family: var(--police-texte);
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+}

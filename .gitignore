@@ -1,0 +1,20 @@
+# Secrets / environnement
+.env
+.secret
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Node
+node_modules/
+# Builds
+dist/
+build/
+frontend/dist/
+# Données locales (dev)
+data/
+backend/data/
+*.db
+*.log

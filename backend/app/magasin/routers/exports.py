@@ -1,0 +1,99 @@
+from datetime import date
+from typing import Literal
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, Response
+from sqlalchemy.orm import Session
+
+from app.core import pdf
+from app.core.deps import CompteCourant, exiger
+from app.core.errors import ErreurMetier
+from app.bases.magasin import get_db_magasin as get_db
+from app.magasin.services import exports as svc
+from app.magasin.services import rapports_pdf as svc_pdf
+
+router = APIRouter(prefix="/exports", tags=["magasin : exports"], dependencies=[Depends(exiger("magasin.exports"))])
+
+EtatFiltre = Literal["disponible", "en_pret", "en_reparation", "hors_service"]
+
+
+def _xlsx(contenu: bytes, nom: str) -> Response:
+    return Response(
+        content=contenu,
+        media_type=svc.MIME_XLSX,
+        headers={
+            "Content-Disposition": f"attachment; filename=\"{nom}\"; filename*=UTF-8''{quote(nom)}",
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@router.get("/materiels.xlsx")
+def materiels(
+    q: str | None = None,
+    categorie_id: int | None = None,
+    etat: EtatFiltre | None = None,
+    db: Session = Depends(get_db),
+) -> Response:
+    return _xlsx(svc.xlsx_materiels(db, q=q, categorie_id=categorie_id, etat=etat), f"materiel_{svc.horodatage()}.xlsx")
+
+
+@router.get("/mouvements.xlsx")
+def mouvements(
+    materiel_id: int | None = None,
+    emprunteur_id: int | None = None,
+    en_cours: bool | None = None,
+    en_retard: bool | None = None,
+    date_debut: date | None = None,
+    date_fin: date | None = None,
+    db: Session = Depends(get_db),
+) -> Response:
+    if date_debut and date_fin and date_debut > date_fin:
+        raise ErreurMetier("La date de début doit précéder la date de fin.")
+    contenu = svc.xlsx_mouvements(
+        db,
+        materiel_id=materiel_id,
+        emprunteur_id=emprunteur_id,
+        en_cours=en_cours,
+        en_retard=en_retard,
+        date_debut=date_debut,
+        date_fin=date_fin,
+    )
+    return _xlsx(contenu, f"mouvements_{svc.horodatage()}.xlsx")
+
+
+@router.get("/rapport.xlsx")
+def rapport(date_debut: date | None = None, date_fin: date | None = None, db: Session = Depends(get_db)) -> Response:
+    return _xlsx(svc.xlsx_rapport(db, date_debut, date_fin), f"rapport_{svc.horodatage()}.xlsx")
+
+
+@router.get("/inventaires/{ref}.xlsx")
+def inventaire(ref: str, db: Session = Depends(get_db)) -> Response:
+    return _xlsx(svc.xlsx_inventaire(db, ref), f"inventaire_{ref}.xlsx")
+
+
+# ---------- Rapports PDF ----------
+def _pdf(contenu: bytes, nom: str) -> Response:
+    return Response(
+        content=contenu,
+        media_type=pdf.MIME_PDF,
+        headers={
+            "Content-Disposition": f"attachment; filename=\"{nom}\"; filename*=UTF-8''{quote(nom)}",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/etat-stock.pdf")
+def pdf_etat_stock(compte: CompteCourant = Depends(exiger("magasin.exports")),
+                   db: Session = Depends(get_db)) -> Response:
+    return _pdf(svc_pdf.etat_stock(db, auteur=compte.nom_complet), f"etat_stock_{pdf.horodatage()}.pdf")
+
+
+@router.get("/rapport.pdf")
+def pdf_rapport(date_debut: date | None = None, date_fin: date | None = None,
+                compte: CompteCourant = Depends(exiger("magasin.exports")),
+                db: Session = Depends(get_db)) -> Response:
+    return _pdf(svc_pdf.rapport_periode(db, date_debut, date_fin, auteur=compte.nom_complet),
+                f"rapport_magasin_{pdf.horodatage()}.pdf")

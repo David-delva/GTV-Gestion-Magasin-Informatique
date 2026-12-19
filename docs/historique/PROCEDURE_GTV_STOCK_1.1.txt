@@ -1,0 +1,696 @@
+GTV STOCK : PROCÉDURE COMPLÈTE DU PROJET
+Gestion du matériel du service magasin de Gabon Télévision
+Période couverte : du 18 au 19 décembre 2026 (une seule conversation de travail)
+
+Ce fichier retrace, dans l'ordre, tout ce qui a été fait sur le projet : le cahier des charges de
+départ, les plans, les décisions, les fichiers créés, les commandes lancées, la logique métier, les
+incidents rencontrés et leur correction, puis ce qui reste à faire.
+
+Dossier du projet : C:\Users\gomam\OneDrive\Desktop\gtv_stock
+Dépôt GitHub : https://github.com/David-delva/GTV-Stock.git (branche main)
+
+
+SOMMAIRE
+
+ 1. Le cahier des charges de départ
+ 2. Environnement constaté et décisions de départ
+ 3. Version 1.0 : le plan en 11 lots (0 à 10)
+ 4. Version 1.0 : recette et incidents
+ 5. Demandes successives après la v1.0
+ 6. Version 1.1 : les 11 améliorations
+ 7. Version 1.1 : tests, builds et recette
+ 8. Publication sur GitHub
+ 9. Charte graphique Gabon Télévision
+10. Bon de sortie et de retour
+11. Logo de l'onglet et relectures du README
+12. Logique métier consolidée (état actuel)
+13. Arborescence et rôle des fichiers
+14. Commandes utiles
+15. Incidents et leçons retenues
+16. Ce qui reste à faire
+
+
+------------------------------------------------------------------------------------------------
+1. LE CAHIER DES CHARGES DE DÉPART
+------------------------------------------------------------------------------------------------
+
+Mission : une application de bureau Windows livrée en un seul fichier GTVStock.exe. Un double-clic
+ouvre une fenêtre native. En interne, FastAPI sert l'API et le frontend React compilé, le tout
+embarqué par PyInstaller. Le poste final (Windows 10/11 64 bits) n'a besoin ni de Python, ni de
+Node, ni de Docker, ni de PostgreSQL.
+
+Contexte métier :
+- un seul poste, le PC du magasin ;
+- le magasinier enregistre les sorties et les retours de matériel prêté aux équipes (journalistes,
+  cadreurs, techniciens), qui n'ont pas de compte ;
+- seuls l'admin, les magasiniers et les chefs se connectent (10 à 15 comptes) ;
+- il faut savoir à tout moment qui a quoi, depuis quand, et ce qui est en retard ;
+- les données persistent entre deux fermetures.
+
+Stack imposée :
+- backend : Python 3.11+, FastAPI, SQLAlchemy 2, Pydantic v2, pydantic-settings, SQLite avec
+  PRAGMA foreign_keys=ON, create_all au démarrage (pas d'Alembic), JWT PyJWT HS256 8 h, bcrypt
+  utilisé directement (pas passlib), pywebview (WebView2), PyInstaller --onefile --noconsole,
+  pytest + httpx ;
+- frontend : Vite, React 18, TypeScript strict, Tailwind 3.4, react-router en HashRouter,
+  react-query v5, axios, react-hook-form + zod, recharts, lucide-react ;
+- en développement, Vite (port 5173) avec un proxy /api vers 127.0.0.1:8000, sans CORS ;
+- en production, frontend/dist servi par FastAPI, avec une route de repli vers index.html.
+
+Règles générales : 100 % hors ligne, interface et messages en français, montants entiers en FCFA,
+dates stockées en UTC et affichées à l'heure de Libreville, logique métier dans services/ et jamais
+dans les routers.
+
+Base de données : exactement 5 tables.
+- categories : id, nom (unique), description.
+- materiels : id, code_barre (unique, facultatif), reference, designation, categorie_id,
+  etat (disponible, en_pret, en_reparation, hors_service), date_achat, valeur_achat, notes,
+  created_at.
+- utilisateurs : id, nom_complet, service, email (unique), telephone, role (admin, magasinier,
+  chef, employe), password_hash, peut_se_connecter, actif.
+- mouvements : une ligne par cycle de prêt. La sortie crée la ligne, le retour la complète.
+  Champs : materiel_id, utilisateur_id, type_mouvement, date_mouvement, motif, etat_sortie,
+  etat_retour, date_retour_prevue, date_retour_effective, remarque, valide_par.
+- inventaires : créée dès le départ, mais son API et son interface étaient prévues en phase 2.
+
+Règles métier R1 à R12 (à tester obligatoirement) :
+- R1 : une sortie n'est possible que si le matériel est disponible. Comme SQLite n'a pas de
+  SELECT FOR UPDATE, on fait UPDATE materiels SET etat='en_pret' WHERE id=:id AND
+  etat='disponible', puis on vérifie que rowcount vaut 1, sinon rollback et erreur 400.
+- R2 : la sortie passe le matériel en prêt et note valide_par (nom de l'utilisateur connecté),
+  le tout dans une seule transaction.
+- R3 : matériel, emprunteur, motif et date de retour prévue sont obligatoires. etat_sortie vaut
+  neuf, bon ou usage.
+- R4 : un retour n'est possible que sur un prêt en cours. Il renseigne la date de retour
+  effective, l'état au retour et la remarque.
+- R5 : retour en bon état, le matériel redevient disponible. Endommagé ou en panne, il passe en
+  réparation.
+- R6 : « en retard » veut dire en cours et date de retour prévue dépassée. C'est calculé, jamais
+  stocké.
+- R7 : on ne peut pas supprimer un matériel qui a des mouvements ou qui est en prêt. Les
+  mouvements ne se suppriment jamais.
+- R8 : connexion refusée si le compte est inactif ou n'a pas le droit de se connecter (401,
+  message générique).
+- R9 : mots de passe hachés avec bcrypt, jamais renvoyés. Le changement de mot de passe était
+  réservé à l'admin (assoupli en v1.1, voir partie 6).
+- R10 : code-barre unique s'il est renseigné, recherche insensible à la casse.
+- R11 : données dans %APPDATA%\GTVStock (gtv_stock.db et .secret), surcharge possible par
+  GTVSTOCK_DATA_DIR. Rien n'est écrit à côté de l'exe ni dans sys._MEIPASS.
+- R12 : une seule instance, par mutex Windows nommé. Un second lancement affiche « GTV Stock est
+  déjà ouverte ».
+
+Rôles : admin (tout), magasinier (catalogue, sorties, retours, emprunteurs), chef (lecture seule),
+employé (simple emprunteur, aucune connexion).
+
+Frontend demandé : 10 pages (connexion, tableau de bord, liste du matériel avec recherche
+compatible douchette, nouveau matériel, fiche matériel, mouvements, sortie, retour, utilisateurs,
+rapports).
+
+Critères de recette : application fonctionnelle en développement, build.bat produit l'exe, l'exe
+fonctionne sur un PC sans Python ni Node, le cycle création, scan, sortie, deuxième sortie refusée
+et retour endommagé fonctionne, les données survivent à une relance, un second lancement est
+bloqué, le chef reçoit un 403, pytest passe à 100 %, aucune fenêtre console.
+
+Interdictions retenues : pas de PostgreSQL ni de Docker ni de Node à l'exécution, aucune écriture
+dans sys._MEIPASS ou à côté de l'exe, aucun CDN, aucun « any » en TypeScript, aucun secret commité,
+pas de renommage des tables, colonnes, rôles ou états, pas de fonctionnalité de phase 2, pas de
+fenêtre console, pas de passlib.
+
+
+------------------------------------------------------------------------------------------------
+2. ENVIRONNEMENT CONSTATÉ ET DÉCISIONS DE DÉPART
+------------------------------------------------------------------------------------------------
+
+Constat : dossier vide, pas de git. Seul Python 3.14 était installé (avec uv), Node 24.13 et
+npm 11.13, runtime WebView2 version 144.
+
+Décision : pywebview dépend de pythonnet sous Windows, et la prise en charge de Python 3.14 était
+incertaine. Le venv a donc été créé en Python 3.12 avec uv :
+  uv python install 3.12
+  uv venv --python 3.12 backend\.venv
+
+Dépendances backend épinglées (backend/requirements.txt) : fastapi 0.168.3, starlette 1.10.0,
+uvicorn 0.58.0, sqlalchemy 2.1.10, pydantic 2.14.4, pydantic-settings 2.16.4, pyjwt 2.15.1,
+bcrypt 5.1.0, tzdata 2026.6, pywebview 6.2.1, pythonnet 3.2.1, pyinstaller 6.22.3, pillow 13.0.0,
+pytest 9.2.0, httpx 0.29.0, httpx2 2.18.1. Ajoutés en v1.1 : openpyxl 3.1.5, et-xmlfile 2.0.0.
+
+Dépendances frontend : react 18.3, react-router-dom 7.18 (au lieu de la v6, voir partie 5),
+@tanstack/react-query 5, axios 1.7, react-hook-form 7, zod 4.6, recharts 2.15, lucide-react,
+jsbarcode 3.12 (ajouté pour les codes-barres), @fontsource/barlow et barlow-condensed 5.3.1
+(ajoutés pour la charte). Outils : vite 6, typescript 5.7, tailwindcss 3.4.
+
+
+------------------------------------------------------------------------------------------------
+3. VERSION 1.0 : LE PLAN EN 11 LOTS (0 À 10)
+------------------------------------------------------------------------------------------------
+
+Le plan a été écrit puis validé avant de coder. Chaque lot se terminait par les tests et le build.
+
+Lot 0, socle
+- Arborescence du cahier des charges, .gitignore (secrets, venv, node_modules, dist, build, data,
+  *.db, *.log), requirements.txt épinglé, README squelette.
+- assets/generate_icon.py : dessine l'icône avec Pillow, produit assets/icon.ico.
+
+Lot 1, configuration et base
+- app/config.py : get_data_dir() (GTVSTOCK_DATA_DIR, sinon %APPDATA%\GTVStock pour l'exe, sinon
+  ./data en développement), clé .secret générée par secrets.token_urlsafe(64) au premier lancement,
+  resource_path() qui lit dans sys._MEIPASS quand l'exe tourne.
+- app/database.py : moteur SQLite (check_same_thread=False), PRAGMA foreign_keys=ON à chaque
+  connexion, get_db, init_db() (create_all puis seed minimal si la base est vide).
+- app/models.py : les 5 tables, dates en UTC avec fuseau (type UTCDateTime).
+- app/seed.py : seed_minimal() (admin par défaut admin@gtv.ga / Admin@2026, catégories) et
+  seed_demo() (15 matériels, comptes magasin et chef, 10 emprunteurs, 3 prêts dont 1 en retard),
+  idempotents. Commande : python -m app.seed --demo.
+
+Lot 2, authentification
+- core/security.py : bcrypt.hashpw / checkpw, jetons PyJWT HS256 valables 8 h.
+- core/deps.py : get_current_user (HTTPBearer), require_roles(*roles) qui renvoie 403 en français.
+- core/errors.py : ErreurMetier, et toutes les erreurs au format { "detail": "message" },
+  validation 422 comprise.
+- Router auth : /api/auth/login, /api/auth/me. Application de R8.
+- tests/conftest.py : base temporaire par test (GTVSTOCK_DATA_DIR = dossier temporaire), client
+  HTTP, jetons par rôle.
+
+Lot 3, catalogue, catégories, utilisateurs
+- services/materiels.py : CRUD, filtre q insensible à la casse sur référence, désignation et
+  code-barre, pagination, recherche par code (by-code), fiche avec prêt en cours et 10 derniers
+  mouvements, suppression selon R7.
+- services/categories.py, services/utilisateurs.py (le magasinier ne gère que les emprunteurs,
+  le hash n'est jamais renvoyé).
+- Schémas Pydantic v2 dans app/schemas.py.
+
+Lot 4, mouvements
+- services/mouvements.py : sortie par UPDATE conditionnel (R1, R2), retour (R4, R5), en_retard
+  calculé (R6) côté schéma et en filtre SQL.
+- Endpoints /api/mouvements, /en-cours, /retards, sortie, retour.
+
+Lot 5, statistiques
+- services/stats.py : tableau de bord (compteurs par état, sorties et retours du jour à l'heure de
+  Libreville via zoneinfo + tzdata, retards, répartition par catégorie, 5 derniers mouvements) et
+  rapports (top 10 matériels, top emprunteurs, durée moyenne des prêts clôturés, catégories).
+
+Lot 6, socle frontend
+- Vite + React + TypeScript strict + Tailwind, HashRouter, axios (baseURL /api, jeton Bearer,
+  401 vers la page de connexion), react-query, proxy vers le port 8000.
+- AuthContext, ProtectedRoute (rôles), AppLayout (menu latéral et en-tête), page de connexion.
+- Composants : Toast, Modal, ConfirmDialog, badges, pagination, états vides, chargement.
+- lib/format.ts : FCFA avec Intl.NumberFormat('fr-FR'), dates avec timeZone Africa/Libreville.
+
+Lot 7, pages métier
+- Matériel (recherche qui garde le focus pour la douchette : Entrée lance by-code et ouvre la
+  fiche, sinon filtre), nouveau matériel, fiche (édition en fenêtre, bouton sortie ou retour selon
+  l'état), mouvements, sortie (retour prévu par défaut à 18 h), retour, utilisateurs (onglets
+  Comptes et Emprunteurs). Formulaires avec zod et react-hook-form, aucun « any ».
+
+Lot 8, tableau de bord et rapports
+- Cartes de compteurs, retards cliquables, graphiques recharts (barres et camembert).
+
+Lot 9, fenêtre de bureau (backend/desktop.py)
+- Mutex nommé Local\GTVStock_InstanceUnique ; au second lancement, boîte « déjà ouverte » au
+  premier plan et fenêtre existante ramenée devant.
+- Vérification de WebView2 (registre), sinon message avec le lien de téléchargement officiel.
+- Port libre, uvicorn lancé dans un thread, journal dans %APPDATA%\GTVStock\gtvstock.log (pas de
+  console), attente de /api/health, puis fenêtre pywebview 1400 x 900 (maximisée si l'écran est
+  plus petit).
+- main.py monte frontend/dist et renvoie index.html pour toute route hors /api ; une route /api
+  inconnue renvoie 404.
+
+Lot 10, packaging
+- gtvstock.spec (onefile, sans console, icône, datas frontend/dist et assets, imports cachés
+  uvicorn, bcrypt, plateformes webview, tzdata).
+- build.bat : création du venv si absent, icône, tests, npm ci et npm run build, PyInstaller.
+- Build réel puis recette de l'exe, README final.
+
+
+------------------------------------------------------------------------------------------------
+4. VERSION 1.0 : RECETTE ET INCIDENTS
+------------------------------------------------------------------------------------------------
+
+Recette de l'exe sur le PC :
+- lancement, /api/health, création de %APPDATA%\GTVStock (gtv_stock.db et .secret) ;
+- scénario métier par l'API (script recette.py) : création d'un matériel RECETTE-001, scan,
+  sortie, deuxième sortie refusée, retour endommagé, passage en réparation ;
+- relance : les données sont toujours là ;
+- second lancement : message « déjà ouverte » ;
+- 58 tests pytest verts à la fin de la v1.0.
+
+Incidents et corrections :
+- Disque C: plein pendant npm install : espace libéré avant de continuer (accord de l'utilisateur).
+- Alias « @ » non reconnu par Vite : ajouté dans vite.config.ts.
+- Typage zod des champs facultatifs (nullable) corrigé.
+- Avertissement SQLAlchemy sur tuples() : appels remplacés.
+- .secret non créé dans certains cas : création forcée au démarrage.
+- build.bat avec des fins de ligne LF : converti en CRLF (cmd l'exige).
+- Fermeture de la fenêtre très lente (plus de 10 s) : le mode privé de pywebview effaçait le
+  dossier WebView2 à la fermeture. Passage à private_mode=False avec un dossier persistant
+  %APPDATA%\GTVStock\webview, jeton en sessionStorage (reconnexion à chaque lancement), arrêt
+  d'uvicorn puis os._exit(0) pour éviter la finalisation lente de .NET.
+- Boîte « déjà ouverte » cachée derrière les fenêtres : ajout de MB_TOPMOST.
+- Fenêtre trop grande sur un écran 1366 x 768 : ouverture maximisée.
+- Une route /api inconnue renvoyait 405 : elle renvoie maintenant 404.
+- Pendant un test d'interface, des clics et de la frappe simulés sont partis dans d'autres
+  fenêtres (WhatsApp, widgets) pendant que l'utilisateur travaillait. Toute automatisation du
+  bureau a été arrêtée. Les vérifications visuelles suivantes ont été faites avec Edge sans
+  interface (voir partie 7).
+
+
+------------------------------------------------------------------------------------------------
+5. DEMANDES SUCCESSIVES APRÈS LA V1.0
+------------------------------------------------------------------------------------------------
+
+5.1 Changements en cours de route
+- npm audit signalait des failles dans react-router-dom 6 et zod 3. Passage à react-router-dom
+  7.18.8 et zod 4.6.7 (même API, HashRouter conservé). npm audit : 0 vulnérabilité.
+  Commande : npm install react-router-dom@^7.18.8 zod@^4.6.7
+- Écart documenté dans le README (section Décisions).
+
+5.2 Comment lancer l'application
+- Double-clic sur dist\GTVStock.exe, connexion admin@gtv.ga / Admin@2026.
+- En développement : uvicorn sur le port 8000 et npm run dev sur le port 5173 (voir partie 14).
+
+5.3 Photos des matériels
+- Contrainte des 5 tables respectée : les photos sont des fichiers dans
+  %APPDATA%\GTVStock\images\<id>\, sans nouvelle table.
+- Envoi en corps binaire brut (POST /api/materiels/{id}/images), sans multipart.
+- Jusqu'à 10 photos par matériel, JPEG, PNG ou WebP, 5 Mo maximum, format vérifié d'après le
+  contenu et non l'extension. Photos servies aux seuls utilisateurs connectés. Supprimer un
+  matériel supprime ses photos.
+- Fichiers : services/images.py, routers/images.py, tests/test_images.py, composants
+  SelecteurImages, GalerieImages, ImageMateriel, lib/images.ts.
+- Incident : build.bat lancé pendant que npm run dev tournait. npm ci a vidé node_modules et
+  cassé le serveur de développement. node_modules réinstallé avec npm install, et build.bat
+  refuse désormais de tourner si le serveur de développement est actif.
+
+5.4 Séries de références et codes-barres
+- Colonne prefixe ajoutée à categories (unique) par une migration légère au démarrage
+  (ALTER TABLE ... ADD COLUMN), sans renommer la table. Préfixes : CAM, SON, ECL, VID, INF, MAC,
+  OUT, TRA, CON. Index unique sur materiels.reference.
+- Référence automatique GTV-<PRÉFIXE>-<numéro> (plus grand numéro existant + 1, 3 chiffres
+  minimum), GTV-GEN-... sans catégorie. Saisie manuelle toujours possible. Si deux créations
+  tombent sur le même numéro, la référence est recalculée.
+- Code-barre EAN-13 interne dans la plage GS1 « 20 » : 20 + identifiant sur 10 chiffres + chiffre
+  de contrôle. Un code EAN-13 saisi s'imprime en EAN-13, les autres en Code 128.
+- Étiquettes imprimables : 50 x 30 mm (imprimante d'étiquettes) ou planche A4 de 24 étiquettes
+  70 x 37 mm. Bouton « Générer un code-barre » pour l'ancien matériel.
+- Fichiers : services/references.py, tests/test_references.py, composants CodeBarre, Etiquette,
+  ImpressionEtiquettes, GestionCategories, lib/codeBarre.ts. Dessin par jsbarcode (hors ligne).
+- Migration testée sur une copie de la vraie base.
+
+5.5 Questions de l'utilisateur
+- « Que se passe-t-il quand on scanne ? » : la douchette tape le code puis Entrée. Sur la page
+  Matériel, la fiche s'ouvre ; sur la page de sortie, le matériel est sélectionné.
+- « Pourquoi pas de date de sortie ? » : elle était enregistrée automatiquement. Elle est devenue
+  saisissable en v1.1 (partie 6).
+
+
+------------------------------------------------------------------------------------------------
+6. VERSION 1.1 : LES 11 AMÉLIORATIONS
+------------------------------------------------------------------------------------------------
+
+Demande : « que peux-tu ajouter pour que le projet soit performant et professionnel ».
+L'utilisateur a retenu les 11 propositions. Plan écrit et validé, version 1.1.0
+(backend/app/__init__.py et frontend/package.json).
+
+Écarts au cahier des charges, acceptés et documentés :
+- 6e table journal (audit) ;
+- colonne utilisateurs.doit_changer_mdp ;
+- chaque utilisateur peut changer son propre mot de passe (assouplissement de R9) ;
+- en plus de l'exe unique, une version « dossier » pour l'installateur.
+
+6.1 Performance
+- SQLite en journal_mode=WAL et synchronous=NORMAL.
+- Index sur materiels(etat), materiels(categorie_id), mouvements(date_retour_prevue),
+  mouvements(date_retour_effective), inventaires(reference_session), ajoutés par migrer() (qui
+  renvoie maintenant la liste des colonnes ajoutées).
+- Frontend : toutes les pages sauf la connexion chargées à la demande (React.lazy) ; graphiques
+  et codes-barres dans des fichiers séparés (manualChunks). Chargement initial d'environ 320 Ko.
+
+6.2 Journal d'audit
+- Modèle Journal : date, utilisateur_id, utilisateur_nom (recopié), action, entite, entite_id,
+  details (JSON).
+- services/journal.py : journaliser() ajoute la ligne dans la même transaction que l'action.
+  Les modifications enregistrent l'ancienne et la nouvelle valeur de chaque champ.
+- Actions suivies : connexions (réussie, échouée, compte bloqué), matériel, catégories, photos,
+  codes-barres, comptes, mots de passe, sorties, retours, sauvegardes, restaurations, inventaires.
+- API /api/journal et /api/journal/actions (admin), page Journal d'activité avec filtres et détail.
+
+6.3 Sécurité des comptes
+- Mot de passe provisoire : doit_changer_mdp. L'admin par défaut est créé avec ce drapeau, et la
+  migration le coche si l'admin a encore Admin@2026. Un compte créé ou réinitialisé par l'admin
+  doit aussi changer son mot de passe. Tant que le drapeau est actif, seule la page Mon compte est
+  accessible.
+- PUT /api/auth/mot-de-passe : changer son propre mot de passe (8 caractères minimum, une lettre
+  et un chiffre, ancien mot de passe exigé).
+- Blocage (services/securite.py) : 5 échecs en 15 minutes bloquent l'adresse 5 minutes
+  (réponse 429), en mémoire du processus.
+- Déconnexion automatique après 30 minutes sans activité (lib/inactivite.ts), avec un message sur
+  la page de connexion.
+
+6.4 Sauvegardes et restauration
+- services/sauvegardes.py : fichier gtvstock_AAAAMMJJ_HHMMSS_<type>.zip (types auto, manuelle,
+  securite) contenant une copie de la base par l'API backup de sqlite3, les photos et
+  manifest.json.
+- Automatique : 20 s après le démarrage si la dernière sauvegarde a plus de 24 h, puis contrôle
+  toutes les heures. 30 sauvegardes auto conservées ; les manuelles ne sont jamais supprimées.
+  Désactivable par GTVSTOCK_AUTO_SAUVEGARDE=0 (tests).
+- Restauration : vérification du manifeste, de PRAGMA integrity_check et des tables, sauvegarde de
+  sécurité, remplacement de la base, régénération de .secret (toutes les sessions sont fermées),
+  migration si la sauvegarde est ancienne.
+- Page Sauvegardes (admin) : sauvegarder, exporter (Enregistrer sous), restaurer en tapant
+  RESTAURER, restaurer depuis un fichier .zip.
+
+6.5 Exports Excel et PDF
+- services/exports.py avec openpyxl : matériel (avec total), mouvements, rapport (onglets
+  Synthèse, Matériels, Emprunteurs, Catégories, Détail), inventaire. Format « # ##0 FCFA »,
+  en-têtes figés, filtres automatiques.
+- Bouton Excel sur Matériel, Mouvements et Rapports ; « Imprimer / PDF » sur Rapports.
+- Téléchargement natif : ALLOW_DOWNLOADS de pywebview ouvre la boîte « Enregistrer sous ».
+
+6.6 Bon de sortie imprimable
+- Composant BonMouvement (A4, numéro S-000123), proposé juste après une sortie, disponible sur la
+  fiche matériel, la page de retour et la liste des mouvements. Refonte complète en partie 10.
+
+6.7 Inventaire par scan
+- La table inventaires existante suffit : une session est une reference_session
+  (INV-AAAAMMJJ-HHMM), ouverte tant que le journal n'a pas d'entrée INVENTAIRE_CLOTURE.
+- Démarrer (une seule session ouverte), scanner (code-barre ou référence, double scan ignoré,
+  pointage annulable), clôturer (le matériel non scanné devient manquant, sauf le matériel en
+  prêt), rapport des manquants et des écarts, export Excel.
+- Pages Inventaire et session d'inventaire (champ de scan qui garde le focus, bip, progression).
+
+6.8 Alertes de retard
+- Badge rouge sur Mouvements avec le nombre de retards (actualisé chaque minute), fenêtre listant
+  les emprunteurs en retard et leurs téléphones à la première ouverture, clignotement du bouton
+  de la barre des tâches (FlashWindowEx via le pont pywebview).
+
+6.9 Page À propos et version
+- /api/a-propos : version, dossier de données, taille de la base, photos, dernière sauvegarde,
+  versions Python, SQLite et WebView2. Bouton « Ouvrir le dossier des données », téléchargement du
+  journal technique (admin).
+- Ressource de version Windows (assets/version_info.txt), visible dans Propriétés > Détails.
+
+6.10 Installateur Windows
+- packaging/commun_spec.py (analyse PyInstaller partagée), gtvstock.spec (exe unique) et
+  gtvstock-onedir.spec (version dossier, démarrage plus rapide).
+- installer/gtvstock.iss (Inno Setup 6) : installation par utilisateur sans droits admin, option
+  pour tous les utilisateurs, raccourcis, désinstallation qui garde les données.
+- build.bat passe à 7 étapes et construit l'installateur si ISCC.exe est présent.
+
+6.11 Date de sortie saisissable
+- SortieIn.date_sortie facultative (maintenant par défaut), au plus 1 minute dans le futur, au plus
+  90 jours dans le passé, après le dernier retour du matériel, et avant la date de retour prévue.
+  Une sortie antidatée est marquée « saisie a posteriori » dans le journal.
+- Téléphone de l'emprunteur ajouté aux mouvements (bon, retards, page de retour).
+
+Autres ajouts v1.1 :
+- Écran d'erreur de secours (ErreurEcran) au lieu d'une page blanche.
+- Le lien « Imprimer le bon » garde ?bon=<n°> dans l'adresse jusqu'à la fermeture du bon (sinon
+  un rechargement de la page le perdait).
+
+
+------------------------------------------------------------------------------------------------
+7. VERSION 1.1 : TESTS, BUILDS ET RECETTE
+------------------------------------------------------------------------------------------------
+
+- Nouveaux tests : test_journal_securite.py, test_sauvegardes.py, test_v11_metier.py.
+  Total : 92 tests verts.
+- npm run build sans erreur, aucun « any », npm audit à 0.
+- Builds PyInstaller onefile et onedir réussis ; ressource de version vérifiée (1.1.0, Gabon
+  Télévision).
+- Recette de l'exe sur une copie des vraies données (script test_exe.py) : démarrage en 9,6 s,
+  migration (doit_changer_mdp), À propos, journal, création GTV-GEN-001 avec code 2000000000022,
+  exports Excel, inventaire, sauvegarde puis restauration (sessions fermées, données revenues),
+  fermeture propre.
+- Sauvegarde automatique vérifiée sur la version dossier (fichier _auto.zip créé après 20 s).
+  Démarrage : 3,7 à 5,9 s en version dossier, 6,8 s en exe unique.
+- Vérification visuelle des écrans avec Edge sans interface, piloté par le protocole de
+  débogage (port 9333), contre un serveur temporaire (port 8765). Le bureau de l'utilisateur n'a
+  pas été touché. 12 écrans sans erreur JavaScript.
+- Inno Setup n'est pas installé : l'installateur n'a pas été construit.
+
+Incidents :
+- La rotation supprimait la sauvegarde la plus récente quand deux sauvegardes avaient le même
+  horodatage (tri par nom). Correction : tri par horodatage puis compteur.
+- Git Bash réécrivait les routes « /sauvegardes » en chemins Windows : MSYS_NO_PATHCONV=1.
+- Captures vides ou de la page précédente : l'ancien code restait chargé. Correction : passer par
+  about:blank avant chaque page.
+
+
+------------------------------------------------------------------------------------------------
+8. PUBLICATION SUR GITHUB
+------------------------------------------------------------------------------------------------
+
+- Premier envoi (le dépôt était vide) :
+    git init -b main
+    git add -A
+    git commit (message « GTV Stock v1.1.0 : gestion du matériel du magasin Gabon Télévision »)
+    git remote add origin https://github.com/David-delva/GTV-Stock.git
+    git push -u origin main
+  Commit 5a9c7ba, 132 fichiers. Vérifié avant l'envoi : aucun .secret, .env, base, journal,
+  exécutable, venv ni node_modules (exclus par .gitignore).
+- Deuxième envoi : commit c12a222 « Charte graphique Gabon Télévision, bon de sortie
+  restructuré », 33 fichiers.
+- Troisième envoi : commit 8ae3543 « Favicon du logo GTV, procédure du projet, commandes
+  Windows », 6 fichiers (dont ce fichier de procédure).
+- Arrêt du serveur backend de développement de l'utilisateur (uvicorn port 8000) à sa demande.
+
+
+------------------------------------------------------------------------------------------------
+9. CHARTE GRAPHIQUE GABON TÉLÉVISION
+------------------------------------------------------------------------------------------------
+
+Demande : enlever l'apparence générique et créer un design Gabon Télévision à partir des images
+fournies dans frontend/public/images (Logo_GabonTV.png, Gabon-TV.jpg, login_page.jpg).
+
+- Tokens de design en trois couches dans frontend/src/index.css :
+  primitives (bleu du logo, bleu ciel, gris bleutés « encre », rouge « direct »), rôles (primaire,
+  fond, surface, bordure, texte, focus, dégradé du logo, polices, rayons) et composants (boutons,
+  champs, menu, en-tête, cartes).
+- tailwind.config.ts expose ces tokens sous brand, slate, ciel et direct, si bien que les classes
+  existantes ont suivi la charte. Rayons réduits (4 à 6 px), angles nets.
+- Polices Barlow et Barlow Condensed embarquées (@fontsource, sous-ensemble latin, aucun CDN),
+  importées dans main.tsx.
+- Logo officiel : menu (cartouche blanc coupé en biais, rappel de la pointe du logo), page de
+  connexion (photo du plateau assombrie), page À propos (photo du siège), bon de sortie.
+  Composant components/LogoGTV.tsx.
+- Écrans : tableau de bord (grands chiffres avec un filet de couleur, carte « En retard » rouge
+  quand il y a des retards), en-tête avec horloge de Libreville, badges rectangulaires, fenêtres
+  avec le filet dégradé, notifications.
+- Textes : une vingtaine de tirets longs de liaison remplacés par une ponctuation simple.
+- Icône de l'exe et favicon régénérés depuis le logo (assets/generate_icon.py --force).
+
+
+------------------------------------------------------------------------------------------------
+10. BON DE SORTIE ET DE RETOUR
+------------------------------------------------------------------------------------------------
+
+Refonte (components/BonMouvement.tsx) :
+- en-tête : logo, « Gabon Télévision / Service magasin », titre et numéro encadré ;
+- bandeau récapitulatif : date de sortie, retour prévu, date de retour (ou d'édition), statut en
+  couleur (En cours, En retard, Clôturé) ;
+- 1. Matériel prêté (référence, état à la sortie, désignation, code-barre) ;
+- 2. Emprunteur (nom, service, téléphone) ;
+- 3. Conditions du prêt (motif, validé par, remarque à la sortie), texte d'engagement,
+  signatures « Remis par » et « Reçu par » ;
+- ligne de coupe « Partie retour » ;
+- 4. Retour au magasin (date, retard calculé, suite donnée selon la règle R5, cases d'état cochées
+  si le matériel est rendu, remarque), signatures « Rendu par » et « Reçu et vérifié par » ;
+- pied de page avec le numéro et la date d'édition.
+
+Point de logique : il n'existe qu'un champ remarque par prêt, et le retour le remplace. La
+remarque de sortie n'apparaît donc que tant que le prêt est en cours.
+
+Correction de l'impression (signalée par l'utilisateur) :
+- le navigateur imprimait ses propres en-têtes et pieds de page (date, titre, adresse
+  127.0.0.1, numéro de page) dans la marge de 12 mm, et le bas de la page restait vide ;
+- correction dans components/ZoneImpression.tsx : marge @page à 0 (le navigateur n'a plus de
+  place pour ses en-têtes) et composant FeuilleA4 (210 x 296 mm, marges de 12 mm à l'intérieur) ;
+  pied du bon calé en bas ;
+- l'aperçu affiche la feuille entière réduite à 55 %, identique au papier ;
+- vérifié par impression PDF : 1 page pour un prêt en cours comme pour un prêt rendu.
+
+
+------------------------------------------------------------------------------------------------
+11. LOGO DE L'ONGLET ET RELECTURES DU README
+------------------------------------------------------------------------------------------------
+
+- Favicon : logo seul sur fond transparent (favicon.png et favicon.ico), index.html pointe dessus
+  avec ?v=2 pour forcer le rechargement. L'icône de l'exe garde son carré blanc.
+- README relu trois fois pour retirer le style « IA » : gras décoratif, filets entre sections,
+  emojis (remplacés par oui / non dans le tableau des rôles), fins de phrase artificielles.
+  Le README contient aussi une ligne « Charte graphique » dans les décisions techniques.
+- Commandes au format Windows : lancée dans cmd, la commande .venv/Scripts/python -m uvicorn ...
+  donnait l'erreur « '.venv' n'est pas reconnu en tant que commande interne », car cmd lit le /
+  comme une option. Le README et ce fichier donnent maintenant les chemins avec \
+  (.venv\Scripts\python), valables dans cmd et PowerShell. Dans le README, les commentaires en fin
+  de ligne (#) sont devenus des lignes REM, sinon cmd les passe en arguments à la commande.
+- Règle de travail convenue : chaque modification du projet est ajoutée au README et à ce
+  fichier.
+
+
+------------------------------------------------------------------------------------------------
+12. LOGIQUE MÉTIER CONSOLIDÉE (ÉTAT ACTUEL)
+------------------------------------------------------------------------------------------------
+
+Matériel
+- États : disponible, en_pret, en_reparation, hors_service. Seuls disponible, en_reparation et
+  hors_service se choisissent à la main ; en_pret vient d'une sortie et ne se quitte que par un
+  retour.
+- Référence unique, automatique par catégorie (GTV-CAM-001...), code-barre unique et insensible à
+  la casse.
+- Suppression interdite s'il existe des mouvements ou si le matériel est en prêt.
+
+Sortie
+- Matériel disponible obligatoire (UPDATE conditionnel), emprunteur actif, motif, date de retour
+  prévue après la date de sortie. Date de sortie facultative (maintenant par défaut, jusqu'à
+  90 jours en arrière). Une transaction unique, journalisée, bon imprimable.
+
+Retour
+- Uniquement sur un prêt en cours. Bon état : disponible ; endommagé ou en panne : en réparation.
+
+Retard
+- Prêt en cours dont la date de retour prévue est dépassée. Calculé, jamais stocké.
+
+Comptes
+- Employé = emprunteur sans connexion. Un compte avec connexion exige e-mail et mot de passe
+  (8 caractères minimum, 72 octets maximum à cause de bcrypt). L'admin ne peut ni se désactiver
+  ni changer son propre rôle. Pas de suppression d'utilisateur, désactivation seulement.
+- Mot de passe provisoire à changer, blocage après 5 échecs, déconnexion après 30 minutes.
+
+Inventaire, sauvegardes, journal : voir parties 6.2, 6.4 et 6.7.
+
+Rôles (état actuel)
+- Admin : tout, y compris comptes, journal, sauvegardes et restauration.
+- Magasinier : catalogue, catégories, sorties, retours, emprunteurs, inventaire, exports.
+- Chef : consultation, exports, consultation des inventaires.
+- Tout compte connecté : changer son propre mot de passe.
+
+
+------------------------------------------------------------------------------------------------
+13. ARBORESCENCE ET RÔLE DES FICHIERS
+------------------------------------------------------------------------------------------------
+
+backend/
+  desktop.py              point d'entrée de l'exe : mutex, WebView2, uvicorn, fenêtre, pont js_api
+  requirements.txt        dépendances épinglées
+  app/__init__.py         __version__ = "1.1.0"
+  app/config.py           dossier de données, .secret, chemins des ressources
+  app/database.py         moteur SQLite, pragmas, migration légère, init_db
+  app/models.py           6 tables (dont journal)
+  app/schemas.py          schémas Pydantic
+  app/seed.py             données minimales et de démonstration
+  app/main.py             application FastAPI, routers, frontend, sauvegarde automatique
+  app/core/               security.py, deps.py, errors.py
+  app/services/           categories, commun, exports, images, inventaires, journal, materiels,
+                          mouvements, references, sauvegardes, securite, stats, utilisateurs
+  app/routers/            a_propos, auth, categories, dev, exports, health, images, inventaires,
+                          journal, materiels, mouvements, sauvegardes, stats, utilisateurs
+  tests/                  conftest et 9 fichiers de tests (92 tests)
+
+frontend/
+  index.html, vite.config.ts, tailwind.config.ts, package.json
+  public/                 favicon.ico, favicon.png, images/ (logo, siège, plateau)
+  src/main.tsx            point d'entrée, polices
+  src/index.css           tokens de design et styles des composants
+  src/App.tsx             routes (pages chargées à la demande)
+  src/api/                client axios, endpoints
+  src/auth/               AuthContext, ProtectedRoute
+  src/layouts/            AppLayout (menu, en-tête, horloge)
+  src/components/         AlerteRetards, Badges, BonMouvement, Champ, CodeBarre, ErreurEcran,
+                          Etiquette, Feedback, GalerieImages, GestionCategories, ImageMateriel,
+                          ImpressionEtiquettes, LogoGTV, MaterielForm, Modal, Pagination,
+                          SelectRecherche, SelecteurImages, TableMouvements, Toast,
+                          UtilisateurForm, ZoneImpression
+  src/pages/              16 pages (connexion, tableau de bord, matériel, nouveau matériel,
+                          fiche, mouvements, sortie, retour, utilisateurs, rapports,
+                          inventaires, session d'inventaire, journal, sauvegardes, mon compte,
+                          à propos)
+  src/lib/                bureau, codeBarre, format, images, inactivite, session, telecharger,
+                          useDebounce
+
+assets/                   icon.ico, generate_icon.py, version_info.txt
+installer/                gtvstock.iss
+packaging/                commun_spec.py
+gtvstock.spec, gtvstock-onedir.spec, build.bat, README.md, .gitignore
+dist/ (non versionné)     GTVStock.exe (environ 24 Mo) et GTVStock\ (version dossier)
+
+
+------------------------------------------------------------------------------------------------
+14. COMMANDES UTILES
+------------------------------------------------------------------------------------------------
+
+À taper dans l'invite de commandes Windows (cmd) ou PowerShell, depuis le dossier du projet.
+Les chemins s'écrivent avec \ : dans cmd, .venv/Scripts/python donne l'erreur
+« '.venv' n'est pas reconnu en tant que commande interne ».
+
+Installation (une fois)
+  uv venv --python 3.12 backend\.venv
+  uv pip install --python backend\.venv\Scripts\python.exe -r backend\requirements.txt
+  cd frontend && npm ci
+
+Développement (2 terminaux, chacun ouvert dans le dossier du projet)
+  Terminal 1 :
+  cd backend
+  .venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+  Terminal 2 :
+  cd frontend
+  npm run dev                      (interface sur http://localhost:5173)
+
+Données de démonstration
+  cd backend && .venv\Scripts\python -m app.seed --demo
+
+Tests et vérifications
+  cd backend && .venv\Scripts\python -m pytest
+  cd frontend && npm run build
+  cd frontend && npm audit
+
+Exécutables
+  build.bat                        (refuse de tourner si npm run dev est actif)
+  ou, sans npm ci :
+  cd frontend && npm run build
+  cd ..
+  backend\.venv\Scripts\python.exe -m PyInstaller gtvstock.spec --noconfirm --clean
+  backend\.venv\Scripts\python.exe -m PyInstaller gtvstock-onedir.spec --noconfirm
+
+Icônes
+  backend\.venv\Scripts\python.exe assets\generate_icon.py --force
+
+Installateur (après installation d'Inno Setup)
+  winget install JRSoftware.InnoSetup
+  build.bat
+
+Git
+  git add -A
+  git commit -m "message"
+  git push origin main
+
+
+------------------------------------------------------------------------------------------------
+15. INCIDENTS ET LEÇONS RETENUES
+------------------------------------------------------------------------------------------------
+
+- Ne jamais lancer npm ci pendant que npm run dev tourne : node_modules est vidé. build.bat le
+  bloque maintenant.
+- Ne pas piloter le clavier et la souris sur un PC utilisé en même temps : la frappe part dans
+  d'autres fenêtres. Les vérifications passent par Edge sans interface.
+- Tester les migrations et les exes sur une copie des données, jamais sur %APPDATA%\GTVStock
+  directement.
+- Arrêter uniquement les processus que l'on a lancés (par numéro de processus).
+- Vérifier l'impression avec les réglages par défaut du navigateur, pas seulement avec un PDF
+  idéal.
+
+
+------------------------------------------------------------------------------------------------
+16. CE QUI RESTE À FAIRE
+------------------------------------------------------------------------------------------------
+
+- Installer Inno Setup (winget install JRSoftware.InnoSetup) puis lancer build.bat pour produire
+  dist\GTVStock-Setup-1.1.0.exe.
+- Vérifier sur le poste : impression réelle d'un bon (aucune date ni adresse 127.0.0.1 en haut ou
+  en bas), scan d'inventaire avec une vraie douchette, boîte « Enregistrer sous » des exports,
+  déconnexion après 30 minutes d'inactivité.
+- Décider du sort des données de test dans %APPDATA%\GTVStock (RECETTE-001 et autres ajouts de
+  recette). Rien n'a été supprimé sans accord.
+- Rapport imprimable (page Rapports) : il garde une marge de 12 mm, les en-têtes du navigateur
+  peuvent apparaître si la case est cochée. Non modifié car il peut faire plusieurs pages.
+- Phase 2 (non développée) : étiquettes QR codes, version multi-postes sur PostgreSQL.

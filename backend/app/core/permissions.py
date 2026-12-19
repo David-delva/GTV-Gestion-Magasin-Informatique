@@ -1,0 +1,86 @@
+"""Rôles par secteur et matrice rôle → permissions (définie dans le code, consultable par le Super Admin).
+
+Un compte reçoit au plus un rôle par secteur. Le Super Admin a toutes les permissions.
+Chaque route du backend exige une permission précise : masquer un bouton ne suffit jamais.
+"""
+from __future__ import annotations
+
+from typing import Literal
+
+Secteur = Literal["magasin", "informatique"]
+SECTEURS: tuple[Secteur, ...] = ("magasin", "informatique")
+
+ROLES_PAR_SECTEUR: dict[str, tuple[str, ...]] = {
+    "magasin": ("admin_magasin", "magasinier", "chef_magasin", "consultation"),
+    "informatique": ("admin_informatique", "technicien", "consultation"),
+}
+
+LIBELLES_ROLES: dict[str, str] = {
+    "super_admin": "Super Admin",
+    "admin_magasin": "Administrateur Magasin",
+    "magasinier": "Magasinier",
+    "chef_magasin": "Chef / Consultation Magasin",
+    "admin_informatique": "Administrateur Informatique",
+    "technicien": "Technicien Informatique",
+    "consultation": "Consultation",
+}
+
+PERMISSIONS: dict[str, str] = {
+    # Magasin
+    "magasin.lecture": "Consulter le catalogue, les mouvements, les inventaires et les statistiques du Magasin",
+    "magasin.exports": "Exporter (Excel, PDF) et imprimer bons et rapports du Magasin",
+    "magasin.gestion": "Créer et modifier le matériel, les catégories, les photos et les codes-barres",
+    "magasin.mouvements": "Enregistrer les sorties et les retours",
+    "magasin.emprunteurs": "Créer et modifier les emprunteurs",
+    "magasin.inventaire": "Mener un inventaire du Magasin (démarrer, scanner, clôturer)",
+    "magasin.administration": "Supprimer du matériel ou une catégorie, consulter le journal du Magasin",
+    # Informatique
+    "informatique.lecture": "Consulter le parc informatique, les affectations, la maintenance et les rapports",
+    "informatique.exports": "Exporter (Excel, PDF) les rapports du parc informatique",
+    "informatique.gestion": "Créer et modifier les équipements, types, agents, logiciels et pièces jointes",
+    "informatique.affectations": "Affecter les équipements et enregistrer leurs mouvements",
+    "informatique.maintenance": "Gérer les demandes d'intervention et la maintenance",
+    "informatique.inventaire": "Mener un inventaire du parc informatique",
+    "informatique.administration": "Supprimer des équipements, consulter le journal Informatique",
+    # Administration générale (Super Admin)
+    "admin.tableau_bord": "Tableau de bord général (indicateurs de tous les secteurs)",
+    "admin.comptes": "Créer, modifier, désactiver les comptes et attribuer les rôles",
+    "admin.journaux": "Consulter les journaux d'activité et les événements de sécurité",
+    "admin.parametres": "Modifier les paramètres de l'application",
+    "admin.sauvegardes": "Sauvegarder, restaurer et importer des données",
+}
+
+MATRICE: dict[str, dict[str, frozenset[str]]] = {
+    "magasin": {
+        "admin_magasin": frozenset(p for p in PERMISSIONS if p.startswith("magasin.")),
+        "magasinier": frozenset({
+            "magasin.lecture", "magasin.exports", "magasin.gestion", "magasin.mouvements",
+            "magasin.emprunteurs", "magasin.inventaire",
+        }),
+        "chef_magasin": frozenset({"magasin.lecture", "magasin.exports"}),
+        "consultation": frozenset({"magasin.lecture"}),
+    },
+    "informatique": {
+        "admin_informatique": frozenset(p for p in PERMISSIONS if p.startswith("informatique.")),
+        "technicien": frozenset({
+            "informatique.lecture", "informatique.exports", "informatique.gestion",
+            "informatique.affectations", "informatique.maintenance", "informatique.inventaire",
+        }),
+        "consultation": frozenset({"informatique.lecture"}),
+    },
+}
+
+TOUTES_LES_PERMISSIONS = frozenset(PERMISSIONS)
+
+
+def permissions_de(super_admin: bool, roles: dict[str, str]) -> frozenset[str]:
+    if super_admin:
+        return TOUTES_LES_PERMISSIONS
+    resultat: set[str] = set()
+    for secteur, role in roles.items():
+        resultat |= MATRICE.get(secteur, {}).get(role, frozenset())
+    return frozenset(resultat)
+
+
+def role_valide(secteur: str, role: str) -> bool:
+    return role in ROLES_PAR_SECTEUR.get(secteur, ())

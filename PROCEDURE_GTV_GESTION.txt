@@ -1,0 +1,382 @@
+GTV GESTION (HORS LIGNE) : PROCÉDURE COMPLÈTE DU PROJET
+Magasin, parc informatique et administration de Gabon Télévision, 100 % hors ligne
+Période couverte : 19 décembre 2026
+
+Ce fichier retrace ce qui a été fait sur GTV Gestion : le cahier des charges, les choix, le plan par
+lots, les fichiers, les commandes, les vérifications, les incidents et ce qui reste à faire.
+L'historique de GTV Stock 1.1.0 (le projet de départ) est dans
+docs\historique\PROCEDURE_GTV_STOCK_1.1.txt.
+
+Dossier du projet : C:\Users\gomam\OneDrive\Desktop\gtv_gestion
+Dépôt git : local (git init), aucun commit ni push pour l'instant.
+
+
+SOMMAIRE
+
+ 1. La demande
+ 2. Contraintes et choix de départ
+ 3. Le plan en 9 lots (0 à 8)
+ 4. Architecture
+ 5. Sécurité
+ 6. Sauvegarde, restauration, démarrage de secours
+ 7. Reprise des données de GTV Stock
+ 8. Interface (frontend)
+ 9. Packaging et installateur
+10. Vérifications faites
+11. Commandes utiles
+12. Incidents et leçons retenues
+13. Ce qui reste à faire
+
+
+------------------------------------------------------------------------------------------------
+1. LA DEMANDE
+------------------------------------------------------------------------------------------------
+
+Après GTV Stock 1.1.0, la question posée était : si le PC du magasin tombe en panne sans sauvegarde,
+tout est perdu. L'utilisateur a fourni le « Cahier des charges technique GTV Gestion v1.0 » avec cette
+consigne : « ne supprime rien et recommence tout dans un nouveau dossier ».
+
+Le cahier demande une application de bureau Windows unique, entièrement hors ligne, avec :
+- trois secteurs : Magasin (GTV Stock sans régression), Informatique (gestion du parc), Super Admin ;
+- trois bases SQLite séparées : authentification, Magasin, Informatique ;
+- des rôles par secteur, contrôlés par le serveur ;
+- aucun compte administrateur fixe, changement obligatoire du premier mot de passe ;
+- blocage persistant après des échecs, déconnexion après inactivité, journalisation ;
+- sauvegarde vérifiée, copie externe, restauration contrôlée ;
+- reprise des données de GTV Stock ;
+- installateur, exports, tests, documentation.
+
+
+------------------------------------------------------------------------------------------------
+2. CONTRAINTES ET CHOIX DE DÉPART
+------------------------------------------------------------------------------------------------
+
+Jamais modifiés pendant tout le travail :
+- le projet gtv_stock (sources, dépôt git, son fichier de procédure) ;
+- %APPDATA%\GTVStock, les données réelles de GTV Stock (lues seulement, et toujours sur une copie
+  faite dans le dossier temporaire de travail) ;
+- l'application Electron « GTV Gestion » 2.0.2 déjà installée sur le poste
+  (%LOCALAPPDATA%\Programs\GTV Gestion) et ses données (%APPDATA%\GTV Gestion).
+
+Choix de l'utilisateur :
+- cohabiter avec l'application Electron (noms, dossiers et identifiants différents) ;
+- copier le code de GTV Stock puis le restructurer ;
+- dossier C:\Users\gomam\OneDrive\Desktop\gtv_gestion ;
+- premier lancement par un assistant qui crée le Super Admin et affiche un code de récupération ;
+  reprise sécurisée des comptes de GTV Stock.
+
+Interdits techniques : pas de PostgreSQL, Docker ni Node à l'exécution ; rien écrit dans le dossier
+de l'exe ni dans sys._MEIPASS ; aucun service en ligne ; pas de « any » en TypeScript ; aucun secret
+dans le dépôt ; exe sans console ; bcrypt utilisé directement.
+
+
+------------------------------------------------------------------------------------------------
+3. LE PLAN EN 9 LOTS (0 À 8)
+------------------------------------------------------------------------------------------------
+
+Lot 0  Copie de gtv_stock (sans .venv, node_modules, dist, build, data, .git), git init, renommage
+       GTV Stock -> GTV Gestion, version 1.0.0.
+Lot 1  Socle : nouvelle arborescence des données, 3 moteurs SQLite, migrations versionnées,
+       contrôles au démarrage, page de secours.
+Lot 2  Authentification centrale : comptes, rôles par secteur, sessions côté serveur, blocage
+       persistant, paramètres, récupération du Super Admin, journal de sécurité.
+Lot 3  Magasin : reprise de tout GTV Stock dans la base Magasin, routes /api/magasin, pages
+       #/magasin. Les « utilisateurs » emprunteurs deviennent des « emprunteurs ».
+Lot 4  Informatique : types, équipements, agents, affectations, prêts, mouvements, interventions,
+       logiciels, pièces jointes, inventaire par scan, statistiques, exports.
+Lot 5  Super Admin : tableau de bord général, comptes, matrice des rôles, journaux consolidés,
+       paramètres, alerte d'horloge.
+Lot 6  Sauvegarde, restauration, import GTV Stock.
+Lot 7  Rapports PDF (reportlab) et exports Excel des deux secteurs.
+Lot 8  Packaging, installateur, documentation, validation.
+
+
+------------------------------------------------------------------------------------------------
+4. ARCHITECTURE
+------------------------------------------------------------------------------------------------
+
+Backend (backend\app) : FastAPI, SQLAlchemy 2, pydantic 2, Python 3.12.
+  bases\         BaseDonnees (WAL, synchronous=FULL, foreign_keys, busy_timeout 5 s), schema_version
+                 et migrations par base, mode maintenance, registre des 3 bases
+                 (initialiser_tout, fermer_tout, controler_tout, fichiers_absents).
+  auth\          comptes, roles_comptes, sessions, verrous_connexion, parametres, recuperation,
+                 journal_securite.
+  magasin\       categories, materiels, emprunteurs, mouvements, inventaires, journal.
+  informatique\  types_equipement, equipements, agents, affectations, mouvements, interventions,
+                 logiciels, installations, pieces_jointes, inventaires, journal.
+  admin\         tableau de bord général, sauvegardes, import GTV Stock, à propos, outils de dev.
+  core\          permissions (matrice rôle -> permissions), dépendance exiger("permission"),
+                 sécurité (bcrypt), erreurs, rapports PDF (pdf.py, logo dans core\ressources).
+
+Aucune clé étrangère ni ATTACH entre bases. Un secteur connaît l'utilisateur par compte_id et un nom
+recopié. Chaque base a son journal, écrit dans la même transaction que l'action.
+
+Données : %LOCALAPPDATA%\GTVGestion (ou GTVGESTION_DATA_DIR, ou config\emplacement.json)
+  data\auth\gtv_auth.db  data\magasin\gtv_magasin.db  data\informatique\gtv_informatique.db
+  files\magasin\photos\<id>\  files\informatique\pieces_jointes\<id>\
+  backups\  logs\gtvgestion.log  config\  webview\
+
+Fenêtre : desktop.py, pywebview 6 sur WebView2. Titre « GTV Gestion (hors ligne) », verrou
+Local\GTVGestion_InstanceUnique, uvicorn dans un fil, journal technique tournant (5 fichiers).
+
+Frontend : React 18, react-router (HashRouter), react-query, zod 4, react-hook-form, Tailwind.
+Les types de l'API sont générés depuis OpenAPI par backend\outils\generer_types_ts.py dans
+frontend\src\types\api.gen.ts.
+
+
+------------------------------------------------------------------------------------------------
+5. SÉCURITÉ
+------------------------------------------------------------------------------------------------
+
+- Rôles : Magasin (admin_magasin, magasinier, chef_magasin, consultation) et Informatique
+  (admin_informatique, technicien, consultation), au plus un par secteur ; indicateur super_admin.
+  19 permissions. Chaque route appelle exiger("permission").
+- Sessions : jeton aléatoire, seule l'empreinte SHA-256 est en base ; 8 h au plus ; inactivité
+  30 min par défaut, vérifiée côté serveur et côté interface. Révocation à la déconnexion, à la
+  désactivation, au changement de droits, à la restauration.
+- Blocage : table verrous_connexion, 5 échecs en 15 min bloquent 5 min (paramétrable), conservé au
+  redémarrage.
+- Mots de passe : bcrypt, 8 caractères au moins avec une lettre et un chiffre, 72 octets au plus.
+  Premier mot de passe et mot de passe provisoire à changer à la connexion.
+- Récupération du Super Admin : code XXXX-XXXX-XXXX-XXXX haché avec bcrypt, affiché une seule fois ;
+  son usage révoque les sessions, affiche un nouveau code, est journalisé et soumis au blocage.
+- Horloge : recul de plus de 10 min ou avance de plus d'un an -> HORLOGE_INCOHERENTE et bandeau.
+- Dossier des données : droits Windows réduits par icacls (utilisateur, SYSTEM, Administrateurs,
+  par SID) au premier lancement de l'exe.
+
+
+------------------------------------------------------------------------------------------------
+6. SAUVEGARDE, RESTAURATION, DÉMARRAGE DE SECOURS
+------------------------------------------------------------------------------------------------
+
+Archive backups\gtvgestion_AAAAMMJJ_HHMMSS_<type>.zip : data\ (copie par l'API backup de sqlite3),
+files\, manifest.json (version, versions de schéma, compteurs, SHA-256 de chaque fichier).
+Vérifiée après création (relecture, empreintes, integrity_check).
+
+Copie externe : dossier paramétrable, copie vérifiée par empreinte ; un échec donne un bandeau rouge
+et une entrée de journal. Rétention des automatiques paramétrable ; les manuelles ne sont jamais
+supprimées automatiquement.
+
+Restauration : saisie de RESTAURER, sauvegarde de sécurité, extraction dans un dossier de
+préparation, contrôles, fermeture des moteurs, bascule des dossiers par renommage, réouverture,
+contrôle final, retour arrière en cas d'échec, purge des sessions.
+
+Démarrage de secours (desktop.py) : diagnostic_demarrage() signale une base absente (sans la
+recréer), verrouillée ou endommagée. Une page locale (sans lien externe, contenu échappé) propose
+« Restaurer une sauvegarde », « Ouvrir le dossier des données », « Ouvrir les sauvegardes ».
+restaurer_secours() copie d'abord les données en place dans backups\donnees_avant_secours_<date>.
+
+Correction faite en route : le nom d'une nouvelle archive pouvait reprendre celui d'une archive
+supprimée par la rotation dans la même seconde ; elle passait alors pour la plus ancienne et était
+supprimée aussitôt. _nouveau_nom choisit maintenant un suffixe supérieur à tous ceux existants.
+
+
+------------------------------------------------------------------------------------------------
+7. REPRISE DES DONNÉES DE GTV STOCK
+------------------------------------------------------------------------------------------------
+
+Source : %APPDATA%\GTVStock détecté, ou une archive .zip de GTV Stock. Toujours copiée avant
+lecture, jamais modifiée.
+
+Correspondances : utilisateurs -> emprunteurs (mêmes identifiants) ; comptes connectables -> comptes
+Auth avec le même hachage bcrypt ; admin -> admin_magasin, magasinier -> magasinier,
+chef -> chef_magasin ; un compte resté sur le mot de passe d'origine documenté est désactivé ;
+journal réparti entre Auth et Magasin ; images\<id>\ -> files\magasin\photos\<id>\.
+
+Contrôles : compteurs par table, références et codes-barres, prêts en cours, somme des valeurs
+d'achat, nombre et taille des photos. Au moindre écart, rien n'est installé. Rapport dans
+logs\migration_<date>.json et à l'écran.
+
+Essai sur les données réelles : copie de %APPDATA%\GTVStock dans le dossier temporaire de travail,
+import par l'assistant : 9 catégories, 1 matériel, 2 emprunteurs, 1 mouvement, aucun écart. Le
+compte administrateur, resté sur le mot de passe d'origine, a été repris puis désactivé comme
+prévu. L'empreinte SHA-256 du fichier gtv_stock.db source était identique avant et après.
+
+
+------------------------------------------------------------------------------------------------
+8. INTERFACE (FRONTEND)
+------------------------------------------------------------------------------------------------
+
+Routes publiques : #/login, #/installation (assistant), #/recuperation.
+Magasin : #/magasin/... (tableau de bord, matériel, mouvements, sortie, retour, emprunteurs,
+inventaires, rapports, journal) : pages de GTV Stock reprises, liens et exports passés sous
+/magasin. Boutons ajoutés dans Rapports : « Rapport PDF » et « État du stock PDF ».
+Informatique : #/informatique/... (tableau de bord, équipements, fiche, nouvel équipement,
+affectations et mouvements, interventions et fiche, logiciels et installations, agents,
+inventaires et session de scan, rapports, journal).
+Administration : #/admin (tableau de bord général), comptes, rôles, journaux, sauvegardes,
+paramètres. Communs : #/mon-compte (avec nouveau code de récupération pour le Super Admin),
+#/a-propos (taille de chaque base, version de schéma, fichiers).
+
+Composants partagés ajoutés : Carte (indicateur), CodeRecuperation, RapportImportVue, VueJournal,
+et dans components\informatique : EquipementForm, PiecesJointes, GestionTypes,
+NouvelleIntervention, communs.ts. L'étiquette code-barre accepte matériel et équipement. Le bip de
+la douchette est dans lib\bip.ts.
+
+Le menu et chaque route suivent les permissions ; le serveur les vérifie de toute façon.
+
+
+------------------------------------------------------------------------------------------------
+9. PACKAGING ET INSTALLATEUR
+------------------------------------------------------------------------------------------------
+
+gtvgestion.spec (exe unique) et gtvgestion-onedir.spec (dossier) partagent
+packaging\commun_spec.py :
+- PyJWT retiré ; reportlab et ses données ajoutés ; Pillow n'est plus exclu (le logo des PDF est
+  un PNG) ;
+- backend\app\core\ressources embarqué (logo des PDF et de la page de secours) ;
+- assets\version_info.txt en 1.0.0, « GTV Gestion ».
+
+installer\gtvgestion.iss (UTF-8 avec BOM, fins de ligne CRLF) :
+- installation dans {localappdata}\GTVGestion\app, sans droit administrateur, nouvel AppId ;
+- raccourcis « GTV Gestion (hors ligne) », verrou Local\GTVGestion_InstanceUnique ;
+- une mise à jour ne touche pas aux données ;
+- à la désinstallation : question « supprimer aussi les données ? » (Non par défaut), puis seconde
+  confirmation ; rien n'est supprimé en mode silencieux, ni si les données ont été déplacées ;
+  le dossier backups est toujours conservé.
+
+build.bat : venv, icône, tests backend, npm ci, tests frontend, build frontend, 2 builds
+PyInstaller, Inno Setup s'il est présent, puis dist\SHA256SUMS.txt.
+
+
+------------------------------------------------------------------------------------------------
+10. VÉRIFICATIONS FAITES
+------------------------------------------------------------------------------------------------
+
+Le détail est dans docs\RAPPORT_VALIDATION.md.
+- Backend : 170 tests pytest verts, avec un garde qui refuse toute connexion réseau hors boucle
+  locale.
+- Frontend : TypeScript strict sans erreur, 21 tests vitest (règles de mot de passe, page
+  d'accueil selon les droits, formats, ProtectedRoute, menu selon le rôle, déconnexion), build
+  de production,
+  npm audit à 0 vulnérabilité, aucune adresse externe chargée par dist.
+- Rendu : 23 écrans capturés par Edge sans interface sur des données de démonstration, 0 erreur
+  JavaScript.
+- Migration : sur une copie des données réelles, source inchangée.
+- Exe : GTVGestion.exe (37,7 Mo) lancé sur une racine d'essai (GTVGESTION_DATA_DIR) : démarrage
+  en 6,4 s, import GTV Stock sans écart, création du Super Admin, sortie Magasin, équipement
+  GTV-IT-PC-001 affecté, 4 PDF avec logo, export Excel, sauvegarde puis restauration (sessions
+  fermées, données revenues), fermeture propre en 5 s, second lancement sans assistant.
+  /api/docs répond 404 dans l'exe. La version dossier (68 Mo) démarre en 3,6 s.
+- Droits du dossier : icacls pose bien utilisateur, SYSTEM et Administrateurs sans héritage.
+
+
+------------------------------------------------------------------------------------------------
+11. COMMANDES UTILES
+------------------------------------------------------------------------------------------------
+
+À taper dans l'invite de commandes Windows (cmd), depuis le dossier du projet. Les chemins
+s'écrivent avec \.
+
+Installation (une fois)
+  uv venv --python 3.12 backend\.venv
+  uv pip install --python backend\.venv\Scripts\python.exe -r backend\requirements.txt
+  cd frontend
+  npm ci
+  cd ..
+
+Développement (2 terminaux ouverts dans le dossier du projet)
+  Terminal 1 :
+  cd backend
+  .venv\Scripts\python -m uvicorn app.main:app --reload --port 8000
+  Terminal 2 :
+  cd frontend
+  npm run dev
+  REM Interface sur http://localhost:5173, API documentée sur http://127.0.0.1:8000/api/docs
+
+Données de démonstration
+  REM Bouton « Charger les données de démo » du tableau de bord Magasin (développement seulement)
+
+Données d'essai pour l'exécutable (jamais dans le dossier réel)
+  cd backend
+  .venv\Scripts\python -I outils\charger_donnees_essai.py
+  REM Remplit %LOCALAPPDATA%\GTVGestion_essai : 15 matériels, 10 emprunteurs, 3 mouvements,
+  REM 6 agents, 12 équipements, prêts dont 1 en retard, 2 interventions, 3 logiciels.
+  REM 5 comptes par rôle, mot de passe provisoire dans COMPTES_ESSAI.txt du même dossier.
+  REM Le Super Admin se crée par l'assistant (choisir « Nouvelle installation »).
+  "%LOCALAPPDATA%\GTVGestion_essai\Lancer GTV Gestion (essai).bat"
+
+Types TypeScript après une modification de l'API
+  cd backend
+  .venv\Scripts\python outils\generer_types_ts.py
+
+Tests et vérifications
+  cd backend
+  .venv\Scripts\python -m pytest -q
+  cd ..\frontend
+  npm test
+  npm run build
+  npm audit
+
+Exécutables
+  build.bat
+  REM ou, sans npm ci :
+  cd frontend
+  npm run build
+  cd ..
+  backend\.venv\Scripts\python.exe -m PyInstaller gtvgestion.spec --noconfirm --clean
+  backend\.venv\Scripts\python.exe -m PyInstaller gtvgestion-onedir.spec --noconfirm
+
+Lancer l'exe sur des données d'essai (jamais sur les vraies)
+  set GTVGESTION_DATA_DIR=%TEMP%\gtvgestion_essai
+  dist\GTVGestion.exe
+
+Vérifier un fichier livré
+  certutil -hashfile dist\GTVGestion.exe SHA256
+  type dist\SHA256SUMS.txt
+
+Installateur (après accord pour installer Inno Setup)
+  winget install JRSoftware.InnoSetup
+  build.bat
+
+
+------------------------------------------------------------------------------------------------
+12. INCIDENTS ET LEÇONS RETENUES
+------------------------------------------------------------------------------------------------
+
+- Rotation des sauvegardes : un nom d'archive réutilisé dans la même seconde faisait supprimer la
+  nouvelle archive. Corrigé (voir section 6).
+- Extraction du texte des PDF dans les tests : « stream » se trouvait aussi dans « endstream », et
+  reportlab encode en ASCII85. Le test gère maintenant les deux.
+- Lignes en retard pas rouges dans les PDF : la couleur d'un TableStyle ne s'applique pas à un
+  Paragraph. Un style de paragraphe rouge est utilisé à la place.
+- Git Bash transforme un argument comme /admin en chemin Windows : pour les captures, lancer avec
+  MSYS_NO_PATHCONV=1.
+- vitest 3 tirait des dépendances signalées par npm audit (tinypool, @vitest/mocker) : passage à
+  vitest 5, audit revenu à 0.
+- Clôture « irréparable » d'une intervention : elle réforme l'équipement. Le libellé de l'écran a
+  été corrigé pour le dire.
+- Essai de l'exe depuis un environnement isolé (bac à sable d'outil) : une fois les droits posés
+  par icacls, l'outil de test perd son accès hérité au dossier d'essai. Ce n'est pas un défaut de
+  l'application (l'utilisateur garde le contrôle total) ; pour ce type d'essai, lancer avec
+  GTVGESTION_PROTEGER_DOSSIER=0.
+- Déconnexion lente (signalée par l'utilisateur le 19/12/2026) : après « Déconnexion », l'écran
+  restait sur « Chargement… » plus de 30 s. Deux causes :
+  1. logout() effaçait le jeton avant que l'intercepteur axios (asynchrone) ne l'ajoute : la
+     requête /api/auth/logout partait sans jeton, recevait 401, et la session n'était pas
+     révoquée côté serveur ;
+  2. ce 401 relançait la fin de session (SESSION_EXPIREE), qui vidait le cache react-query
+     pendant que l'écran de connexion chargeait etat-installation : la requête perdue laissait
+     isLoading à vrai.
+  Correction : authApi.logout(jeton) envoie le jeton lu avant l'effacement (api\endpoints.ts) ;
+  les 401 de /auth/logout sont ignorés (api\client.ts) ; la fin de session ne fait rien si la
+  déconnexion est déjà faite (ref connecte dans auth\AuthContext.tsx). Test ajouté :
+  src\tests\deconnexion.test.tsx. Mesure dans Edge : formulaire affiché en 64 ms, logout 204.
+- Données d'essai (demande du 19/12/2026) : backend\outils\charger_donnees_essai.py remplit une
+  racine séparée. Les placer dans le dossier réel aurait bloqué l'import de GTV Stock, qui exige
+  une base Magasin vide. Le service refuse un prêt avec un retour dans le passé : le script crée
+  le prêt avec une date future puis recule ses dates en base pour simuler le retard.
+- Toujours travailler sur une copie des données réelles, arrêter seulement les processus lancés
+  soi-même, ne jamais piloter le clavier ou la souris du poste.
+
+
+------------------------------------------------------------------------------------------------
+13. CE QUI RESTE À FAIRE
+------------------------------------------------------------------------------------------------
+
+- Installer Inno Setup (avec l'accord de l'utilisateur) puis produire
+  dist\GTVGestion-Setup-1.0.0.exe ; tester installation, mise à jour (données gardées) et
+  désinstallation (données gardées par défaut).
+- Tests à faire sur le poste par l'utilisateur : Wi-Fi et Ethernet coupés, Windows 11, impression
+  réelle d'un bon, douchette réelle, copie vers une vraie clé USB.
+- Premier commit du dépôt local quand l'utilisateur le demande.
