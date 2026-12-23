@@ -58,6 +58,14 @@
     --p-direct-600: 200 34 42;
     --p-direct-700: 163 27 34;
 
+    /* Vert « validé » et ambre « attention » : statuts des notifications */
+    --p-vert-50: 237 248 242;
+    --p-vert-600: 22 128 84;
+    --p-vert-700: 17 102 67;
+    --p-ambre-50: 254 246 231;
+    --p-ambre-600: 184 110 8;
+    --p-ambre-700: 146 86 6;
+
     --p-blanc: 255 255 255;
 
     /* ---- 2. Sémantiques ---- */
@@ -77,6 +85,16 @@
     --couleur-texte-titre: var(--p-bleu-950);
     --couleur-texte-doux: var(--p-encre-500);
     --couleur-focus: var(--p-ciel-400);
+
+    /* Statuts (notifications, messages) : couleur forte + fond doux */
+    --statut-succes: var(--p-vert-600);
+    --statut-succes-doux: var(--p-vert-50);
+    --statut-erreur: var(--p-direct-600);
+    --statut-erreur-doux: var(--p-direct-50);
+    --statut-avertissement: var(--p-ambre-600);
+    --statut-avertissement-doux: var(--p-ambre-50);
+    --statut-info: var(--p-bleu-600);
+    --statut-info-doux: var(--p-bleu-50);
 
     --degrade-gtv: linear-gradient(90deg, rgb(var(--p-bleu-600)) 0%, rgb(var(--p-bleu-500)) 55%, rgb(var(--p-ciel-400)) 100%);
 
@@ -98,6 +116,15 @@
     --menu-largeur: 15rem;
     --entete-hauteur: 3.75rem;
     --carte-ombre: 0 1px 2px rgb(var(--p-bleu-950) / 0.06);
+
+    /* Notifications : toasts (bas droite) et centre de notifications (en-tête) */
+    --toast-largeur: 23.5rem;
+    --toast-fond: var(--couleur-surface);
+    --toast-bordure: var(--couleur-bordure);
+    --toast-ombre: 0 12px 28px -10px rgb(var(--p-bleu-950) / 0.32), 0 2px 6px rgb(var(--p-bleu-950) / 0.08);
+    --toast-entree: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    --toast-sortie: 140ms ease-in;
+    --panneau-notif-largeur: 25rem;
   }
 
   html,
@@ -263,5 +290,106 @@
   html,
   body {
     background: #fff !important;
+  }
+}
+
+/* ---- Notifications ---- */
+@layer components {
+  .toast {
+    @apply pointer-events-auto relative flex gap-3 overflow-hidden border py-3 pl-4 pr-2 text-sm;
+    width: var(--toast-largeur);
+    max-width: calc(100vw - 2rem);
+    background: rgb(var(--toast-fond));
+    border-color: rgb(var(--toast-bordure));
+    border-radius: var(--rayon-carte);
+    box-shadow: var(--toast-ombre);
+    animation: toast-entree var(--toast-entree) both;
+  }
+  .toast[data-sortie="1"] {
+    animation: toast-sortie var(--toast-sortie) both;
+  }
+  /* Liseré de couleur à gauche + pastille d'icône : le statut se lit sans lire le texte */
+  .toast::before {
+    content: "";
+    @apply absolute inset-y-0 left-0 w-[3px];
+    background: rgb(var(--toast-statut));
+  }
+  .toast-icone {
+    @apply flex h-7 w-7 shrink-0 items-center justify-center;
+    border-radius: var(--rayon-controle);
+    color: rgb(var(--toast-statut));
+    background: rgb(var(--toast-statut-doux));
+  }
+  .toast-surtitre {
+    @apply font-display text-[0.7rem] font-bold uppercase tracking-[0.08em];
+    color: rgb(var(--toast-statut));
+  }
+  /* Temps restant : se fige quand la souris survole la pile */
+  .toast-progression {
+    @apply absolute bottom-0 left-0 h-[2px] w-full origin-left;
+    background: rgb(var(--toast-statut) / 0.45);
+    animation: toast-progression linear both;
+  }
+  .pile-toasts:hover .toast-progression,
+  .pile-toasts:focus-within .toast-progression {
+    animation-play-state: paused;
+  }
+  .statut-succes {
+    --toast-statut: var(--statut-succes);
+    --toast-statut-doux: var(--statut-succes-doux);
+  }
+  .statut-erreur {
+    --toast-statut: var(--statut-erreur);
+    --toast-statut-doux: var(--statut-erreur-doux);
+  }
+  .statut-avertissement {
+    --toast-statut: var(--statut-avertissement);
+    --toast-statut-doux: var(--statut-avertissement-doux);
+  }
+  .statut-info {
+    --toast-statut: var(--statut-info);
+    --toast-statut-doux: var(--statut-info-doux);
+  }
+  .panneau-notif {
+    @apply absolute right-0 top-full z-50 mt-2 flex max-h-[min(34rem,calc(100vh-5rem))] flex-col overflow-hidden border bg-white;
+    width: var(--panneau-notif-largeur);
+    border-color: rgb(var(--couleur-bordure));
+    border-radius: var(--rayon-carte);
+    box-shadow: var(--toast-ombre);
+    animation: panneau-entree var(--toast-entree) both;
+  }
+}
+
+@keyframes toast-entree {
+  from {
+    opacity: 0;
+    transform: translateX(1rem) scale(0.98);
+  }
+}
+@keyframes toast-sortie {
+  to {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
+}
+@keyframes toast-progression {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes panneau-entree {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast[data-sortie="1"],
+  .panneau-notif {
+    animation: none;
   }
 }

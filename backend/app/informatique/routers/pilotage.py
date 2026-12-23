@@ -25,9 +25,13 @@ from app.informatique.schemas import (
     ScanOut,
     TableauBordInfo,
 )
+from app.core.archive import MIME_ZIP, zipper
+from app.core.errors import ErreurMetier
 from app.core.pdf import MIME_PDF
 from app.core.pdf import horodatage as horodatage_pdf
+from app.informatique.services import archive as svc_archive
 from app.informatique.services import exports as svc_exports
+from app.informatique.services import listes_pdf as svc_listes_pdf
 from app.informatique.services import rapports_pdf as svc_pdf
 from app.informatique.services import inventaires as svc_inventaires
 from app.informatique.services import journal as svc_journal
@@ -147,3 +151,53 @@ def pdf_rapport(date_debut: date | None = None, date_fin: date | None = None,
                 db: Session = Depends(get_db)) -> Response:
     contenu = svc_pdf.rapport_periode(db, date_debut, date_fin, auteur=compte.nom_complet)
     return piece(contenu, MIME_PDF, f"rapport_informatique_{horodatage_pdf()}.pdf")
+
+
+# ---------- Listes PDF (mêmes filtres que les exports Excel) ----------
+@router.get("/exports/equipements.pdf")
+def pdf_equipements(
+    q: str | None = None, etat: EtatEquipement | None = None, type_id: int | None = None,
+    service: str | None = None, compte: CompteCourant = Depends(exiger("informatique.exports")),
+    db: Session = Depends(get_db),
+) -> Response:
+    contenu = svc_listes_pdf.equipements(db, auteur=compte.nom_complet, q=q, etat=etat, type_id=type_id,
+                                         service=service)
+    return piece(contenu, MIME_PDF, f"parc_informatique_{horodatage_pdf()}.pdf")
+
+
+@router.get("/exports/affectations.pdf")
+def pdf_affectations(en_cours: bool | None = None, compte: CompteCourant = Depends(exiger("informatique.exports")),
+                     db: Session = Depends(get_db)) -> Response:
+    contenu = svc_listes_pdf.affectations(db, en_cours, auteur=compte.nom_complet)
+    return piece(contenu, MIME_PDF, f"affectations_{horodatage_pdf()}.pdf")
+
+
+@router.get("/exports/interventions.pdf")
+def pdf_interventions(compte: CompteCourant = Depends(exiger("informatique.exports")),
+                      db: Session = Depends(get_db)) -> Response:
+    return piece(svc_listes_pdf.interventions(db, auteur=compte.nom_complet), MIME_PDF,
+                 f"interventions_{horodatage_pdf()}.pdf")
+
+
+@router.get("/exports/logiciels.pdf")
+def pdf_logiciels(compte: CompteCourant = Depends(exiger("informatique.exports")),
+                  db: Session = Depends(get_db)) -> Response:
+    return piece(svc_listes_pdf.logiciels(db, auteur=compte.nom_complet), MIME_PDF,
+                 f"logiciels_{horodatage_pdf()}.pdf")
+
+
+# ---------- Tout exporter (archive ZIP) ----------
+@router.get("/exports/archive.zip")
+def archive(date_debut: date | None = None, date_fin: date | None = None,
+            compte: CompteCourant = Depends(exiger("informatique.exports")), db: Session = Depends(get_db),
+            db_auth: Session = Depends(get_db_auth)) -> Response:
+    """Toutes les listes en Excel et en PDF, l'état du parc et le rapport de la période."""
+    if date_debut and date_fin and date_debut > date_fin:
+        raise ErreurMetier("La date de début doit précéder la date de fin.")
+    fichiers = svc_archive.fichiers(db, parametres.entier(db_auth, "seuil_renouvellement_ans"), date_debut,
+                                    date_fin, auteur=compte.nom_complet)
+    contenu = zipper("export complet de l'Informatique", fichiers, auteur=compte.nom_complet)
+    svc_journal.journaliser(db, compte, "EXPORT_ARCHIVE",
+                            details={"fichiers": len(fichiers), "taille_ko": len(contenu) // 1024})
+    db.commit()
+    return piece(contenu, MIME_ZIP, f"export_informatique_{horodatage_pdf()}.zip")

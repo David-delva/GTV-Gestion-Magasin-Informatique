@@ -137,6 +137,11 @@ def _verifier_unicite(db: Session, identifiant: str | None, numero_serie: str | 
             raise ErreurMetier(f"Ce code-barre est déjà utilisé ({autre}).")
 
 
+def _verifier_garantie(date_acquisition: date | None, fin_garantie: date | None) -> None:
+    if date_acquisition and fin_garantie and fin_garantie < date_acquisition:
+        raise ErreurMetier("La fin de garantie ne peut pas précéder la date d'acquisition.")
+
+
 def _verifier_type(db: Session, type_id: int) -> TypeEquipement:
     t = db.get(TypeEquipement, type_id)
     if t is None:
@@ -146,11 +151,13 @@ def _verifier_type(db: Session, type_id: int) -> TypeEquipement:
 
 def creer(db: Session, data: EquipementCreate, operateur: Operateur | None) -> EquipementOut:
     """Nouvel équipement, en stock. Identifiant et code-barre attribués s'ils ne sont pas fournis."""
-    _verifier_type(db, data.type_id)
+    if not _verifier_type(db, data.type_id).actif:
+        raise ErreurMetier("Ce type d'équipement est désactivé : choisissez un type actif.")
     identifiant = data.identifiant or references.prochain_identifiant(db, data.type_id)
     _verifier_unicite(db, identifiant, data.numero_serie, data.code_barre)
     if data.date_acquisition and data.date_acquisition > aujourd_hui_local():
         raise ErreurMetier("La date d'acquisition ne peut pas être dans le futur.")
+    _verifier_garantie(data.date_acquisition, data.fin_garantie)
     champs = data.model_dump(exclude={"identifiant", "code_barre"})
     e = Equipement(identifiant=identifiant, code_barre=data.code_barre, etat="en_stock", **champs)
     db.add(e)
@@ -180,9 +187,11 @@ def modifier(db: Session, equipement_id: int, data: EquipementUpdate, operateur:
     if "type_id" in champs:
         if champs["type_id"] is None:
             raise ErreurMetier("Le type est obligatoire.")
-        _verifier_type(db, champs["type_id"])
+        if not _verifier_type(db, champs["type_id"]).actif and champs["type_id"] != e.type_id:
+            raise ErreurMetier("Ce type d'équipement est désactivé : choisissez un type actif.")
     if champs.get("date_acquisition") and champs["date_acquisition"] > aujourd_hui_local():
         raise ErreurMetier("La date d'acquisition ne peut pas être dans le futur.")
+    _verifier_garantie(champs.get("date_acquisition", e.date_acquisition), champs.get("fin_garantie", e.fin_garantie))
     _verifier_unicite(db, champs.get("identifiant"), champs.get("numero_serie"), None, exclure=e.id)
     avant = {k: getattr(e, k) for k in champs if k in CHAMPS_SUIVIS}
     for cle, valeur in champs.items():

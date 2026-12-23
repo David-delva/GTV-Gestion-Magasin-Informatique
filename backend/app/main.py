@@ -12,11 +12,12 @@ import contextlib
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import (
     APP_NAME,
@@ -115,6 +116,25 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             await tache
 
 
+# Noms d'hôte acceptés dans l'en-tête Host. Le serveur n'écoute que sur 127.0.0.1 : refuser tout autre nom
+# bloque le DNS rebinding (une page web qui fait pointer son propre domaine vers 127.0.0.1).
+HOTES_AUTORISES = ["127.0.0.1", "localhost"]
+
+
+def chemin_statique_sur(chemin: str) -> bool:
+    """Vrai si `chemin` est un chemin relatif simple, sans risque à joindre au dossier du frontend.
+
+    Refusé AVANT tout accès disque : un chemin absolu, UNC (\\\\hote\\partage), avec lecteur (C:) ou avec
+    « .. » remplacerait ou quitterait la racine. Sous Windows, Path.resolve() sur un chemin UNC ouvre une
+    connexion SMB et envoie le hash NTLM de l'utilisateur à l'hôte distant.
+    """
+    if not chemin or "\\" in chemin or ":" in chemin or "\x00" in chemin:
+        return False
+    if PurePosixPath(chemin).is_absolute() or PureWindowsPath(chemin).anchor:
+        return False
+    return ".." not in PurePosixPath(chemin).parts
+
+
 def _monter_frontend(app: FastAPI, dist: Path) -> None:
     index = dist / "index.html"
     if not index.is_file():
@@ -129,7 +149,7 @@ def _monter_frontend(app: FastAPI, dist: Path) -> None:
     def spa(chemin: str) -> FileResponse:
         if chemin == "api" or chemin.startswith("api/"):
             raise HTTPException(status_code=404, detail="Ressource introuvable.")
-        if chemin:
+        if chemin_statique_sur(chemin):
             fichier = (racine / chemin).resolve()
             if fichier.is_relative_to(racine) and fichier.is_file():
                 return FileResponse(fichier)
@@ -145,6 +165,7 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json" if dev_active() else None,
     )
     installer_gestionnaires(app)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=HOTES_AUTORISES)
     from app.admin.routers import a_propos, health
     from app.auth.routers import auth, comptes
     from app.magasin.routers import (

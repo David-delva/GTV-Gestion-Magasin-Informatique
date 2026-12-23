@@ -34,6 +34,7 @@ export function MaterielDetailPage() {
   const peutGerer = peut("magasin.gestion");
   const peutMouvements = peut("magasin.mouvements");
   const estAdmin = peut("magasin.administration");
+  const peutExporter = peut("magasin.exports");
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -220,9 +221,11 @@ export function MaterielDetailPage() {
               <Info label="État à la sortie">{libelleEtatSortie(pret.etat_sortie)}</Info>
               <Info label="Validé par">{pret.valide_par ?? "—"}</Info>
               {pret.emprunteur_telephone && <Info label="Téléphone">{pret.emprunteur_telephone}</Info>}
-              <button type="button" className="btn-secondary btn-sm" onClick={() => setBon(pret)}>
-                <FileText className="h-3.5 w-3.5" /> Bon de sortie
-              </button>
+              {peutExporter && (
+                <button type="button" className="btn-secondary btn-sm" onClick={() => setBon(pret)}>
+                  <FileText className="h-3.5 w-3.5" /> Bon de sortie
+                </button>
+              )}
             </dl>
           ) : (
             <p className="text-sm text-slate-500">Aucun prêt en cours pour ce matériel.</p>
@@ -248,7 +251,7 @@ export function MaterielDetailPage() {
             mouvements={m.derniers_mouvements}
             afficherMateriel={false}
             peutRetourner={peutMouvements}
-            onBon={setBon}
+            onBon={peutExporter ? setBon : undefined}
           />
         )}
       </div>

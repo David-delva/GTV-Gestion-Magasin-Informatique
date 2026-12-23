@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, Plus, Search, Wrench } from "lucide-react";
+import { Plus, Search, Wrench } from "lucide-react";
 import { interventionsApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { BadgePriorite, BadgeStatutIntervention } from "@/components/Badges";
+import { BoutonsExport } from "@/components/BoutonsExport";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
 import { NouvelleIntervention } from "@/components/informatique/NouvelleIntervention";
-import { useTelechargement } from "@/components/informatique/communs";
 import { Pagination } from "@/components/Pagination";
 import { formatDate, LIBELLES_PRIORITE, LIBELLES_STATUT_INTERVENTION, LIBELLES_TYPE_INTERVENTION } from "@/lib/format";
 import { useDebounce } from "@/lib/useDebounce";
@@ -26,7 +26,6 @@ export function InterventionsPage() {
   const [type, setType] = useState<TypeIntervention | "">("");
   const [page, setPage] = useState(1);
   const [nouvelle, setNouvelle] = useState(false);
-  const { enCours, lancer } = useTelechargement();
 
   useEffect(() => setPage(1), [q, statut, priorite, type]);
 
@@ -53,9 +52,7 @@ export function InterventionsPage() {
         actions={
           <>
             {peut("informatique.exports") && (
-              <button type="button" className="btn-secondary" disabled={enCours !== null} onClick={() => lancer("/informatique/exports/interventions.xlsx", {}, "interventions.xlsx")}>
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Excel
-              </button>
+              <BoutonsExport url="/informatique/exports/interventions" nom="interventions" titre="les interventions" />
             )}
             {peut("informatique.maintenance") && (
               <button type="button" className="btn-primary" onClick={() => setNouvelle(true)}>

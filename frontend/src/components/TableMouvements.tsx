@@ -10,21 +10,23 @@ interface Props {
   peutRetourner?: boolean;
   /** Affiche un bouton « Bon » par ligne (impression du bon de sortie / retour). */
   onBon?: (m: Mouvement) => void;
+  /** Version tableau de bord : sans motif ni retour effectif. */
+  compact?: boolean;
 }
 
-export function TableMouvements({ mouvements, afficherMateriel = true, peutRetourner = false, onBon }: Props) {
+export function TableMouvements({ mouvements, afficherMateriel = true, peutRetourner = false, onBon, compact = false }: Props) {
   const colonneActions = peutRetourner || onBon !== undefined;
   return (
     <div className="overflow-x-auto">
-      <table className="table-base">
+      <table className={`table-base ${compact ? "[&_td]:!px-3 [&_th]:!px-3" : ""}`}>
         <thead>
           <tr>
-            <th>Sortie</th>
+            <th>{compact ? "Sortie / retour prévu" : "Sortie"}</th>
             {afficherMateriel && <th>Matériel</th>}
             <th>Emprunteur</th>
-            <th>Motif</th>
-            <th>Retour prévu</th>
-            <th>Retour effectif</th>
+            {!compact && <th>Motif</th>}
+            {!compact && <th>Retour prévu</th>}
+            {!compact && <th>Retour effectif</th>}
             <th>Statut</th>
             {colonneActions && <th />}
           </tr>
@@ -32,29 +34,44 @@ export function TableMouvements({ mouvements, afficherMateriel = true, peutRetou
         <tbody>
           {mouvements.map((m) => (
             <tr key={m.id} className={m.en_retard ? "bg-red-50/40" : undefined}>
-              <td>{formatDateHeure(m.date_mouvement)}</td>
+              <td className="chiffres">
+                {formatDateHeure(m.date_mouvement)}
+                {compact && (
+                  <div className={`text-xs ${m.en_retard ? "font-semibold text-red-600" : "text-slate-400"}`}>
+                    prévu {formatDateHeure(m.date_retour_prevue)}
+                  </div>
+                )}
+              </td>
               {afficherMateriel && (
                 <td>
                   <Link to={`/magasin/materiels/${m.materiel_id}`} className="font-medium text-brand-700 hover:underline">
                     {m.materiel_reference}
                   </Link>
-                  <div className="max-w-[220px] truncate text-xs text-slate-400">{m.materiel_designation}</div>
+                  <div className={`${compact ? "max-w-[160px]" : "max-w-[220px]"} truncate text-xs text-slate-400`} title={m.materiel_designation}>
+                    {m.materiel_designation}
+                  </div>
                 </td>
               )}
-              <td>
+              <td className={compact ? "max-w-[170px] truncate" : undefined} title={compact ? m.emprunteur_nom : undefined}>
                 {m.emprunteur_nom}
                 {m.emprunteur_service && <div className="text-xs text-slate-400">{m.emprunteur_service}</div>}
               </td>
-              <td className="max-w-[220px] truncate" title={m.motif ?? undefined}>
-                {m.motif ?? "—"}
-              </td>
-              <td className={m.en_retard ? "font-semibold text-red-600" : undefined}>
-                {formatDateHeure(m.date_retour_prevue)}
-              </td>
-              <td>
-                {formatDateHeure(m.date_retour_effective)}
-                {m.etat_retour && <div className="text-xs text-slate-400">{libelleEtatRetour(m.etat_retour)}</div>}
-              </td>
+              {!compact && (
+                <td className="max-w-[220px] truncate" title={m.motif ?? undefined}>
+                  {m.motif ?? "—"}
+                </td>
+              )}
+              {!compact && (
+                <td className={m.en_retard ? "font-semibold text-red-600" : undefined}>
+                  {formatDateHeure(m.date_retour_prevue)}
+                </td>
+              )}
+              {!compact && (
+                <td>
+                  {formatDateHeure(m.date_retour_effective)}
+                  {m.etat_retour && <div className="text-xs text-slate-400">{libelleEtatRetour(m.etat_retour)}</div>}
+                </td>
+              )}
               <td>
                 <BadgeMouvement mouvement={m} />
               </td>

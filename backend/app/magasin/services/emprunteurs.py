@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 from app.core.commun import paginer
 from app.core.errors import ErreurMetier, Introuvable
 from app.core.journal import Operateur
-from app.magasin.models import Emprunteur
+from app.magasin.models import Emprunteur, Mouvement
 from app.magasin.schemas import EmprunteurCreate, EmprunteurOut, EmprunteurUpdate
 from app.magasin.services.journal import differences, journaliser
+from app.magasin.services.mouvements import condition_en_cours
 
 
 def vers_out(e: Emprunteur) -> EmprunteurOut:
@@ -70,6 +71,14 @@ def modifier(db: Session, emprunteur_id: int, data: EmprunteurUpdate, operateur:
         raise ErreurMetier("Le nom complet est obligatoire.")
     if "actif" in champs and champs["actif"] is None:
         del champs["actif"]
+    if champs.get("actif") is False and e.actif:
+        en_cours = db.scalar(
+            select(func.count(Mouvement.id)).where(Mouvement.emprunteur_id == e.id, condition_en_cours())
+        ) or 0
+        if en_cours:
+            raise ErreurMetier(
+                f"Cet emprunteur a encore {en_cours} prêt(s) en cours : enregistrez d'abord leur retour."
+            )
     avant = {c: getattr(e, c) for c in champs}
     for cle, valeur in champs.items():
         setattr(e, cle, valeur)

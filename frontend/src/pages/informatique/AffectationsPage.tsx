@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowRightLeft, FileSpreadsheet } from "lucide-react";
+import { ArrowRightLeft } from "lucide-react";
 import { affectationsApi, mouvementsInfoApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { BoutonsExport } from "@/components/BoutonsExport";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
-import { useTelechargement } from "@/components/informatique/communs";
 import { Pagination } from "@/components/Pagination";
 import { formatDateHeure } from "@/lib/format";
 
@@ -19,7 +19,6 @@ export function AffectationsPage() {
   const [vue, setVue] = useState<Vue>("en_cours");
   const [type, setType] = useState<"" | "affectation" | "pret">("");
   const [page, setPage] = useState(1);
-  const { enCours, lancer } = useTelechargement();
 
   useEffect(() => setPage(1), [vue, type]);
 
@@ -58,14 +57,11 @@ export function AffectationsPage() {
         sousTitre="Les affectations se font depuis la fiche de l'équipement."
         actions={
           peut("informatique.exports") && (
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={enCours !== null}
-              onClick={() => lancer("/informatique/exports/affectations.xlsx", { en_cours: vue === "toutes" ? undefined : true }, "affectations.xlsx")}
-            >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Excel
-            </button>
+            <BoutonsExport
+              url="/informatique/exports/affectations"
+              params={{ en_cours: vue === "toutes" ? undefined : true }}
+              nom="affectations"
+            />
           )
         }
       />

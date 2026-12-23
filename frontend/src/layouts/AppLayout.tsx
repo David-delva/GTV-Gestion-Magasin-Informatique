@@ -24,6 +24,7 @@ import {
 import type { ReactNode } from "react";
 import { useAuth } from "@/auth/AuthContext";
 import { AlerteRetards, useRetards } from "@/components/AlerteRetards";
+import { CentreNotifications } from "@/components/CentreNotifications";
 import { BadgeRole } from "@/components/Badges";
 import { ErreurEcran } from "@/components/ErreurEcran";
 import { Chargement } from "@/components/Feedback";
@@ -195,6 +196,7 @@ export function AppLayout() {
             <Horloge />
           </div>
           <div className="flex items-center gap-4">
+            {!motDePasseProvisoire && <CentreNotifications />}
             <Link to="/mon-compte" className="rounded px-2 py-1 text-right hover:bg-slate-50" title="Mon compte">
               <div className="text-sm font-semibold text-slate-700">{user.nom_complet}</div>
               <div className="flex justify-end gap-1">

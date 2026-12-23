@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, Laptop, Plus, Printer, ScanBarcode, Shapes, X } from "lucide-react";
+import { Laptop, Plus, Printer, ScanBarcode, Shapes, X } from "lucide-react";
 import { equipementsApi } from "@/api/informatique";
 import { estErreur404, messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { BadgeEtatEquipement } from "@/components/Badges";
+import { BoutonsExport } from "@/components/BoutonsExport";
 import { sujetEquipement } from "@/components/Etiquette";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
 import { ImpressionEtiquettes } from "@/components/ImpressionEtiquettes";
-import { ETATS_EQUIPEMENT, useTelechargement, useTypesEquipement } from "@/components/informatique/communs";
+import { ETATS_EQUIPEMENT, useTypesEquipement } from "@/components/informatique/communs";
 import { GestionTypes } from "@/components/informatique/GestionTypes";
 import { Pagination } from "@/components/Pagination";
 import { useToast } from "@/components/Toast";
@@ -36,7 +37,6 @@ export function EquipementsPage() {
   const agentId = Number(params.get("agent")) || null;
   const [typesOuvert, setTypesOuvert] = useState(false);
   const [etiquettesOuvert, setEtiquettesOuvert] = useState(false);
-  const { enCours, lancer } = useTelechargement();
 
   useEffect(() => setPage(1), [q, type, etat, serviceQ, agentId]);
 
@@ -71,15 +71,11 @@ export function EquipementsPage() {
         actions={
           <>
             {peut("informatique.exports") && (
-              <button
-                type="button"
-                className="btn-secondary"
-                disabled={enCours !== null}
-                onClick={() => lancer("/informatique/exports/equipements.xlsx", { q, etat, type_id: filtres.type_id, service: serviceQ }, "parc_informatique.xlsx")}
-                title="Exporter la liste filtrée"
-              >
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Excel
-              </button>
+              <BoutonsExport
+                url="/informatique/exports/equipements"
+                params={{ q, etat, type_id: filtres.type_id, service: serviceQ }}
+                nom="parc_informatique"
+              />
             )}
             {data && data.items.length > 0 && (
               <button type="button" className="btn-secondary" onClick={() => setEtiquettesOuvert(true)}>

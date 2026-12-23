@@ -218,3 +218,32 @@ class Rapport:
         )
         doc.build(self.elements, onFirstPage=self._decor, onLaterPages=self._decor)
         return tampon.getvalue()
+
+
+def liste(
+    titre: str,
+    secteur: str,
+    entetes: Sequence[str],
+    lignes: Sequence[Sequence[Any]],
+    poids: Sequence[float],
+    *,
+    auteur: str | None = None,
+    sous_titre: str | None = None,
+    chiffres: Sequence[tuple[str, Any]] | None = None,
+    droite: Sequence[int] = (),
+    total: Sequence[Any] | None = None,
+    alerte: Sequence[bool] | None = None,
+    vide: str = "Aucune donnée.",
+) -> bytes:
+    """Liste au format A4 paysage : bandeau de chiffres facultatif puis un tableau sur toute la largeur.
+
+    `poids` donne la part de largeur de chaque colonne (normalisée : la somme n'a pas à valoir 1).
+    """
+    r = Rapport(titre, secteur, paysage=True, auteur=auteur, sous_titre=sous_titre)
+    largeur = r.largeur_utile
+    if chiffres:
+        r.ajouter(indicateurs(chiffres, largeur))
+    somme = sum(poids) or 1
+    r.ajouter(tableau(entetes, lignes, [p / somme * largeur for p in poids], droite=droite, total=total,
+                      alerte=alerte, vide=vide))
+    return r.octets()

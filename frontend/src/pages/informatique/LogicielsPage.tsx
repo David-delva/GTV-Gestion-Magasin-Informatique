@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AppWindow, FileSpreadsheet, MonitorDown, Pencil, Plus, Power, Search, X } from "lucide-react";
+import { AppWindow, MonitorDown, Pencil, Plus, Power, Search, X } from "lucide-react";
 import { logicielsApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { BadgeActif } from "@/components/Badges";
+import { BoutonsExport } from "@/components/BoutonsExport";
 import { Champ } from "@/components/Champ";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
-import { texteOuNull, useOptionsEquipements, useTelechargement } from "@/components/informatique/communs";
+import { texteOuNull, useOptionsEquipements } from "@/components/informatique/communs";
 import { Modal } from "@/components/Modal";
 import { Pagination } from "@/components/Pagination";
 import { SelectRecherche } from "@/components/SelectRecherche";
@@ -150,7 +151,6 @@ export function LogicielsPage() {
   const [page, setPage] = useState(1);
   const [formulaire, setFormulaire] = useState<{ cible?: Logiciel; saisie: Saisie } | null>(null);
   const [installations, setInstallations] = useState<Logiciel | null>(null);
-  const { enCours, lancer } = useTelechargement();
 
   useEffect(() => setPage(1), [q, aEcheance]);
 
@@ -190,9 +190,7 @@ export function LogicielsPage() {
         actions={
           <>
             {peut("informatique.exports") && (
-              <button type="button" className="btn-secondary" disabled={enCours !== null} onClick={() => lancer("/informatique/exports/logiciels.xlsx", {}, "logiciels.xlsx")}>
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Excel
-              </button>
+              <BoutonsExport url="/informatique/exports/logiciels" nom="logiciels" titre="les logiciels" />
             )}
             {gestion && (
               <button type="button" className="btn-primary" onClick={() => setFormulaire({ saisie: versSaisie() })}>

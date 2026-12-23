@@ -12,6 +12,9 @@ GTV Gestion remplace GTV Stock 1.1.0 et reprend ses données. Il cohabite avec l
 aucune donnée partagée.
 
 Documentation détaillée :
+- [docs/MANUEL_UTILISATEUR_GTV_GESTION.pdf](docs/MANUEL_UTILISATEUR_GTV_GESTION.pdf) : manuel
+  illustré de 58 pages, écran par écran et compte par compte, avec de vraies captures de
+  l'application (données fictives) ;
 - [docs/GUIDE_INSTALLATION.md](docs/GUIDE_INSTALLATION.md) : installer, mettre à jour, désinstaller ;
 - [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md) : le travail de tous les jours, par secteur ;
 - [docs/GUIDE_ADMINISTRATION.md](docs/GUIDE_ADMINISTRATION.md) : comptes, sauvegardes, restauration,
@@ -90,7 +93,7 @@ backend/
   tests/            pytest
 frontend/           Vite + React 18 + TypeScript strict + Tailwind (HashRouter), tests vitest
 assets/  installer/  packaging/  gtvgestion.spec  gtvgestion-onedir.spec  build.bat
-docs/               guides, rapport de validation
+docs/               guides, manuel PDF illustré, rapport de validation
 docs/historique/    procédure de GTV Stock 1.1 (projet de départ)
 ```
 

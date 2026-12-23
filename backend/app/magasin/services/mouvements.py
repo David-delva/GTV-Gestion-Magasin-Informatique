@@ -176,11 +176,15 @@ def enregistrer_retour(
 
     maintenant = utcnow()
     nouvel_etat = "disponible" if data.etat_retour == "bon" else "en_reparation"
+    # La remarque de retour complète celle de la sortie (elle ne l'efface pas).
+    remarque = mouvement.remarque
+    if data.remarque:
+        remarque = f"{remarque}\nRetour : {data.remarque}" if remarque else f"Retour : {data.remarque}"
     try:
         resultat = db.execute(
             update(Mouvement)
             .where(Mouvement.id == mouvement_id, Mouvement.date_retour_effective.is_(None))
-            .values(date_retour_effective=maintenant, etat_retour=data.etat_retour, remarque=data.remarque)
+            .values(date_retour_effective=maintenant, etat_retour=data.etat_retour, remarque=remarque)
             .execution_options(synchronize_session=False)
         )
         if resultat.rowcount != 1:  # type: ignore[attr-defined]

@@ -40,11 +40,13 @@ vi.mock("@/auth/AuthContext", () => ({
 
 vi.mock("@/components/AlerteRetards", () => ({
   useRetards: () => ({ data: [] }),
+  INTERVALLE_RETARDS_MS: 60_000,
   AlerteRetards: () => null,
 }));
 
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AppLayout } from "@/layouts/AppLayout";
+import { ToastProvider } from "@/components/Toast";
 
 function donner(...p: Permission[]) {
   etat.permissions = new Set(p);
@@ -54,6 +56,7 @@ function rendre(chemin: string, element: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
+      <ToastProvider>
       <MemoryRouter initialEntries={[chemin]}>
         <Routes>
           <Route path="/login" element={<p>Écran de connexion</p>} />
@@ -61,6 +64,7 @@ function rendre(chemin: string, element: ReactNode) {
           <Route path="*" element={element} />
         </Routes>
       </MemoryRouter>
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

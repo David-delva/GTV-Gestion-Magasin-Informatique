@@ -53,7 +53,11 @@ def _out(db: Session, s: SessionInventaire, pointages: list[Pointage] | None = N
     presents = [p for p in pointages if p.present]
     manquants = [p for p in pointages if not p.present and p.remarque != REMARQUE_PRET]
     if s.statut == "ouvert":
-        nb_manquants = max(0, s.nb_attendus - len(presents))
+        # Calcul en direct : le parc a pu changer depuis le début (prêt, réforme, création) et un équipement
+        # en prêt pointé ne doit pas réduire le nombre de manquants.
+        nb_manquants = db.scalar(select(func.count()).select_from(Equipement).where(
+            Equipement.etat.not_in(("reforme", "en_pret")),
+            Equipement.id.not_in(select(Pointage.equipement_id).where(Pointage.session_id == s.id)))) or 0
     else:
         nb_manquants = len(manquants)
     return InventaireOut(
@@ -145,6 +149,8 @@ def scanner(db: Session, reference: str, data: ScanIn, operateur: Operateur | No
     sortie = _pointage_out(p)
     if doublon:
         message = f"{e.identifiant} déjà pointé ({p.nb_scans} scans) : doublon signalé."
+    elif e.etat == "en_pret":
+        message = f"{e.identifiant} pointé — attention : il est enregistré comme en prêt."
     elif sortie.emplacement_different:
         message = f"{e.identifiant} pointé, emplacement différent de la fiche ({e.emplacement or 'non renseigné'})."
     else:

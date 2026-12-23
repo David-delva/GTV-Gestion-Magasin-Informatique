@@ -344,12 +344,14 @@ export interface IndicateursInformatique {
   total: number;
   en_service: number;
   en_stock: number;
+  en_pret: number;
   en_maintenance: number;
   interventions_ouvertes: number;
   interventions_urgentes: number;
   garanties_a_echeance: number;
   a_renouveler: number;
   licences_a_echeance: number;
+  licences_depassees: number;
   prets_en_retard: number;
 }
 

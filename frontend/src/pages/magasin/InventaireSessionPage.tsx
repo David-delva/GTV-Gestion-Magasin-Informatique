@@ -1,16 +1,16 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CheckCircle2, FileSpreadsheet, Flag, ScanBarcode, Undo2, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Flag, ScanBarcode, Undo2, XCircle } from "lucide-react";
 import { estErreur404, messageErreur } from "@/api/client";
 import { inventairesApi } from "@/api/endpoints";
 import { useAuth } from "@/auth/AuthContext";
 import { BadgeEtat } from "@/components/Badges";
+import { BoutonsExport } from "@/components/BoutonsExport";
 import { Chargement, EnTetePage, MessageErreur } from "@/components/Feedback";
 import { ConfirmDialog } from "@/components/Modal";
 import { useToast } from "@/components/Toast";
 import { formatDateHeure } from "@/lib/format";
-import { telecharger } from "@/lib/telecharger";
 import type { EtatConstate, EtatMateriel, InventaireDetail, LigneInventaire } from "@/types";
 import { bip } from "@/lib/bip";
 
@@ -42,6 +42,7 @@ export function InventaireSessionPage() {
   const { ref = "" } = useParams();
   const { peut } = useAuth();
   const peutGerer = peut("magasin.inventaire");
+  const peutExporter = peut("magasin.exports");
   const toast = useToast();
   const queryClient = useQueryClient();
   const champ = useRef<HTMLInputElement>(null);
@@ -115,14 +116,6 @@ export function InventaireSessionPage() {
     },
   });
 
-  const exporter = async () => {
-    try {
-      await telecharger(`/magasin/exports/inventaires/${encodeURIComponent(ref)}.xlsx`, {}, `inventaire_${ref}.xlsx`);
-    } catch (e) {
-      toast.erreur(messageErreur(e));
-    }
-  };
-
   const lignes = useMemo(() => {
     const toutes = data?.lignes ?? [];
     switch (filtre) {
@@ -170,9 +163,13 @@ export function InventaireSessionPage() {
             <Link to="/magasin/inventaires" className="btn-ghost">
               <ArrowLeft className="h-4 w-4" /> Inventaires
             </Link>
-            <button type="button" className="btn-secondary" onClick={exporter}>
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Excel
-            </button>
+            {peutExporter && (
+              <BoutonsExport
+                url={`/magasin/exports/inventaires/${encodeURIComponent(ref)}`}
+                nom={`inventaire_${ref}`}
+                titre="l'inventaire"
+              />
+            )}
             {ouvert && peutGerer && (
               <button type="button" className="btn-warning" onClick={() => setConfirmer(true)}>
                 <Flag className="h-4 w-4" /> Clôturer

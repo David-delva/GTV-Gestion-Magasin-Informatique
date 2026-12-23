@@ -48,6 +48,11 @@ Edge sans interface, sur un serveur local et des données de démonstration du d
 JavaScript**. Le tableau de bord général, la fiche équipement, la fiche intervention et l'écran
 Sauvegardes ont été relus sur capture.
 
+Pour le manuel PDF (`docs/MANUEL_UTILISATEUR_GTV_GESTION.pdf`), environ 95 écrans ont été capturés
+de la même façon, avec un compte par rôle, puis relus un par un. Cette relecture a montré que le
+compte Consultation voyait les boutons Excel et PDF du Magasin (le serveur répondait 403). Les
+boutons sont désormais masqués sans la permission `magasin.exports`, et les captures ont été refaites.
+
 ## 4. Reprise des données réelles de GTV Stock
 
 Sur une copie de `%APPDATA%\GTVStock` placée dans le dossier temporaire :

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.commun import aujourd_hui_local, paginer
 from app.core.errors import ErreurMetier, Introuvable
 from app.core.journal import Operateur, differences
-from app.informatique.models import InstallationLogiciel, Logiciel
+from app.informatique.models import Equipement, InstallationLogiciel, Logiciel
 from app.informatique.schemas import InstallationOut, LogicielIn, LogicielOut, LogicielUpdate
 from app.informatique.services import equipements
 from app.informatique.services.journal import journaliser
@@ -19,8 +19,10 @@ ECHEANCE_JOURS = 90
 
 
 def _nb_installations(db: Session, logiciel_id: int) -> int:
+    """Licences consommées : un équipement réformé ne consomme plus de licence."""
     return db.scalar(select(func.count()).select_from(InstallationLogiciel)
-                     .where(InstallationLogiciel.logiciel_id == logiciel_id)) or 0
+                     .join(Equipement, Equipement.id == InstallationLogiciel.equipement_id)
+                     .where(InstallationLogiciel.logiciel_id == logiciel_id, Equipement.etat != "reforme")) or 0
 
 
 def vers_out(db: Session, lg: Logiciel) -> LogicielOut:

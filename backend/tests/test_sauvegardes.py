@@ -271,7 +271,7 @@ def test_remplacement_interrompu_repris_au_demarrage(client, admin, racine):
     (racine / "data").rename(ancien / "data")
     (racine / "files").rename(ancien / "files")
     (racine / "data").mkdir()  # remplacement à moitié fait : nouvelles données incomplètes
-    with TestClient(create_app()) as neuf:
+    with TestClient(create_app(), base_url="http://127.0.0.1") as neuf:
         h = login(neuf, ADMIN_EMAIL, ADMIN_MDP)
         refs = [x["reference"] for x in neuf.get("/api/magasin/materiels", headers=h).json()["items"]]
     assert refs == ["ORIGINE"]

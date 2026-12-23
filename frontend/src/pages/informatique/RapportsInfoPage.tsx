@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
 import { statsInfoApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { BoutonsExport, BoutonToutExporter } from "@/components/BoutonsExport";
 import { Chargement, EnTetePage, MessageErreur } from "@/components/Feedback";
 import { useTelechargement } from "@/components/informatique/communs";
 import { aujourdhui, dureeLisible, formatDate, formatFCFA } from "@/lib/format";
@@ -45,6 +46,13 @@ function Tableau({ titre, entete, lignes }: { titre: string; entete: string; lig
     </div>
   );
 }
+
+const LISTES = [
+  { libelle: "Parc", url: "/informatique/exports/equipements", nom: "parc_informatique" },
+  { libelle: "Affectations", url: "/informatique/exports/affectations", nom: "affectations" },
+  { libelle: "Interventions", url: "/informatique/exports/interventions", nom: "interventions" },
+  { libelle: "Logiciels", url: "/informatique/exports/logiciels", nom: "logiciels" },
+];
 
 /** Rapport de période du parc (interventions, pannes, mouvements) et exports Excel / PDF. */
 export function RapportsInfoPage() {
@@ -130,21 +138,21 @@ export function RapportsInfoPage() {
 
       {exports && (
         <div className="card p-4">
-          <h2 className="mb-3 font-semibold text-slate-800">Listes complètes (Excel)</h2>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-secondary" disabled={enCours !== null} onClick={() => lancer("/informatique/exports/equipements.xlsx", {}, "parc_informatique.xlsx")}>
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Parc
-            </button>
-            <button type="button" className="btn-secondary" disabled={enCours !== null} onClick={() => lancer("/informatique/exports/affectations.xlsx", {}, "affectations.xlsx")}>
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Affectations
-            </button>
-            <button type="button" className="btn-secondary" disabled={enCours !== null} onClick={() => lancer("/informatique/exports/interventions.xlsx", {}, "interventions.xlsx")}>
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Interventions
-            </button>
-            <button type="button" className="btn-secondary" disabled={enCours !== null} onClick={() => lancer("/informatique/exports/logiciels.xlsx", {}, "logiciels.xlsx")}>
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Logiciels
-            </button>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-slate-800">Listes complètes</h2>
+            <BoutonToutExporter url="/informatique/exports/archive.zip" params={periode} nom="export_informatique.zip" />
           </div>
+          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            {LISTES.map((l) => (
+              <div key={l.url} className="flex items-center justify-between gap-3 border-b border-slate-100 py-1.5 last:border-b-0">
+                <span className="text-sm text-slate-700">{l.libelle}</span>
+                <BoutonsExport url={l.url} nom={l.nom} titre={`la liste « ${l.libelle} »`} />
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-slate-500">
+            L'archive ZIP contient toutes ces listes en Excel et en PDF, l'état du parc et le rapport de la période choisie.
+          </p>
         </div>
       )}
     </div>

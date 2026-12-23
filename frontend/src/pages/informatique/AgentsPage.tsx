@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Power, Search, Users } from "lucide-react";
+import { FileText, Loader2, Pencil, Plus, Power, Printer, Search, Users } from "lucide-react";
 import { agentsApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { BadgeActif } from "@/components/Badges";
 import { Champ } from "@/components/Champ";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
-import { SERVICES_GTV, texteOuNull } from "@/components/informatique/communs";
+import { SERVICES_GTV, texteOuNull, useTelechargement } from "@/components/informatique/communs";
 import { ConfirmDialog, Modal } from "@/components/Modal";
 import { Pagination } from "@/components/Pagination";
 import { useToast } from "@/components/Toast";
@@ -35,6 +35,10 @@ function versSaisie(a?: Agent): Saisie {
 export function AgentsPage() {
   const { peut } = useAuth();
   const gestion = peut("informatique.gestion");
+  const peutExporter = peut("informatique.exports");
+  const { enCours, lancer } = useTelechargement();
+  const ficheAgent = (a: Agent) =>
+    lancer(`/informatique/agents/${a.id}/fiche.pdf`, {}, `fiche_affectation_${a.nom_complet.replace(/[^\p{L}\p{N}-]+/gu, "_")}.pdf`);
   const toast = useToast();
   const queryClient = useQueryClient();
   const [recherche, setRecherche] = useState("");
@@ -97,11 +101,29 @@ export function AgentsPage() {
         titre="Agents"
         sousTitre="Personnel qui reçoit les équipements. Un agent n'a pas d'accès à l'application."
         actions={
-          gestion && (
-            <button type="button" className="btn-primary" onClick={() => setFormulaire({ saisie: versSaisie() })}>
-              <Plus className="h-4 w-4" /> Nouvel agent
-            </button>
-          )
+          <>
+            {peutExporter && (
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={enCours !== null}
+                onClick={() => lancer("/informatique/agents/fiches.pdf", {}, "fiches_affectation.pdf")}
+                title="Une fiche par agent qui détient du matériel, chacune sur sa page, prête à signer"
+              >
+                {enCours === "/informatique/agents/fiches.pdf" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileText className="h-4 w-4 text-red-600" />
+                )}
+                Toutes les fiches (PDF)
+              </button>
+            )}
+            {gestion && (
+              <button type="button" className="btn-primary" onClick={() => setFormulaire({ saisie: versSaisie() })}>
+                <Plus className="h-4 w-4" /> Nouvel agent
+              </button>
+            )}
+          </>
         }
       />
 
@@ -131,7 +153,7 @@ export function AgentsPage() {
                     <th>Contact</th>
                     <th>Équipements</th>
                     <th>Statut</th>
-                    {gestion && <th />}
+                    {(gestion || peutExporter) && <th />}
                   </tr>
                 </thead>
                 <tbody>
@@ -156,20 +178,40 @@ export function AgentsPage() {
                       <td>
                         <BadgeActif actif={a.actif} />
                       </td>
-                      {gestion && (
+                      {(gestion || peutExporter) && (
                         <td className="text-right">
                           <div className="inline-flex gap-1">
-                            <button type="button" className="btn-ghost btn-sm" title="Modifier" onClick={() => setFormulaire({ cible: a, saisie: versSaisie(a) })}>
-                              <Pencil className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              className={`btn-ghost btn-sm ${a.actif ? "text-red-600" : "text-emerald-600"}`}
-                              title={a.actif ? "Désactiver" : "Réactiver"}
-                              onClick={() => setCibleStatut(a)}
-                            >
-                              <Power className="h-4 w-4" />
-                            </button>
+                            {peutExporter && (
+                              <button
+                                type="button"
+                                className="btn-ghost btn-sm"
+                                title="Fiche individuelle d'affectation (PDF à imprimer et faire signer)"
+                                aria-label={`Fiche d'affectation de ${a.nom_complet}`}
+                                disabled={enCours !== null}
+                                onClick={() => ficheAgent(a)}
+                              >
+                                {enCours === `/informatique/agents/${a.id}/fiche.pdf` ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Printer className="h-4 w-4" />
+                                )}
+                              </button>
+                            )}
+                            {gestion && (
+                              <>
+                                <button type="button" className="btn-ghost btn-sm" title="Modifier" onClick={() => setFormulaire({ cible: a, saisie: versSaisie(a) })}>
+                                  <Pencil className="h-4 w-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`btn-ghost btn-sm ${a.actif ? "text-red-600" : "text-emerald-600"}`}
+                                  title={a.actif ? "Désactiver" : "Réactiver"}
+                                  onClick={() => setCibleStatut(a)}
+                                >
+                                  <Power className="h-4 w-4" />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       )}

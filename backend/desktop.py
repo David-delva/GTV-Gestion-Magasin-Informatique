@@ -320,10 +320,23 @@ def configurer_logs() -> Path:
 
 
 # ---------------------------------------------------------------- serveur local
-def port_libre() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+def ouvrir_socket_local() -> socket.socket:
+    """Réserve un port libre sur 127.0.0.1 et renvoie le socket ouvert, à passer tel quel à uvicorn.
+
+    Le socket n'est jamais refermé entre le choix du port et le démarrage du serveur : un autre processus
+    ne peut pas prendre le port entre-temps et servir une fausse page dans la fenêtre de l'application.
+    SO_EXCLUSIVEADDRUSE (Windows) empêche aussi un vol du port par SO_REUSEADDR.
+    """
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+        s.listen(128)
+    except OSError:
+        s.close()
+        raise
+    return s
 
 
 def attendre_serveur(url: str, delai: float = DELAI_DEMARRAGE_S) -> bool:
@@ -382,16 +395,20 @@ def main() -> int:
     from app.config import get_data_dir
     from app.main import app
 
-    port = port_libre()
+    sock = ouvrir_socket_local()
+    port = int(sock.getsockname()[1])
     url = f"http://127.0.0.1:{port}"
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_config=None, access_log=False, lifespan="on")
     serveur = uvicorn.Server(config)
-    thread = threading.Thread(target=serveur.run, name="uvicorn", daemon=True)
+    # uvicorn écoute sur le socket déjà réservé : aucun intervalle où le port est libre.
+    thread = threading.Thread(target=serveur.run, kwargs={"sockets": [sock]}, name="uvicorn", daemon=True)
     thread.start()
 
     if not attendre_serveur(url):
         logger.error("Le serveur local n'a pas répondu dans les %s s.", DELAI_DEMARRAGE_S)
         serveur.should_exit = True
+        thread.join(timeout=5)
+        sock.close()
         message_box(f"Le serveur interne de GTV Gestion n'a pas pu démarrer.\nConsultez le journal : {journal}",
                     MB_OK | MB_ICONERROR)
         return 1
@@ -426,6 +443,7 @@ def main() -> int:
         logger.info("Fermeture : arrêt du serveur local.")
         serveur.should_exit = True
         thread.join(timeout=5)
+        sock.close()
         fermer_tout()
         logger.info("Application fermée.")
         logging.shutdown()

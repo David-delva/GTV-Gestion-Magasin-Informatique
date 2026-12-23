@@ -144,6 +144,10 @@ def transferer(db: Session, equipement_id: int, data: AffectationIn, operateur: 
     agent = _agent(db, data.agent_id)
     service = data.service or (agent.service if agent else None)
     actuelle = en_cours(db, equipement_id)
+    e = equipements.get(db, equipement_id)
+    if (e.etat == "en_service" and e.agent_id == data.agent_id and e.service == service
+            and (e.emplacement or None) == data.emplacement):
+        raise ErreurMetier("Transfert inutile : l'équipement a déjà ce détenteur, ce service et cet emplacement.")
     etat_avant = _changer_etat(db, equipement_id, ("en_service",),
                                {"agent_id": data.agent_id, "service": service, "emplacement": data.emplacement},
                                "Transfert")
@@ -212,7 +216,8 @@ def retourner(db: Session, equipement_id: int, data: RetourIn, operateur: Operat
     pret = e.etat == "en_pret"
     emplacement = data.emplacement or EMPLACEMENT_STOCK
     etat_avant = _changer_etat(db, equipement_id, ("en_service", "en_pret"),
-                               {"etat": "en_stock", "agent_id": None, "emplacement": emplacement},
+                               {"etat": "en_stock", "agent_id": None, "service": None,
+                                "emplacement": emplacement},
                                "Retour")
     actuelle = _cloturer_en_cours(db, equipement_id, operateur)
     detenteur = None

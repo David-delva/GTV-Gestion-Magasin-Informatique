@@ -166,7 +166,7 @@ def main() -> None:
     from app.main import create_app
 
     # Démarrage complet (création des bases, migrations, données initiales), puis arrêt propre
-    with TestClient(create_app()) as client:
+    with TestClient(create_app(), base_url="http://127.0.0.1") as client:
         assert client.get("/api/health").status_code == 200
         with MAGASIN.session() as db:
             seed_magasin(db)

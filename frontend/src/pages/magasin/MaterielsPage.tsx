@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, FolderTree, Plus, Printer, ScanBarcode, Search } from "lucide-react";
+import { FolderTree, Plus, Printer, ScanBarcode, Search } from "lucide-react";
 import { categoriesApi, materielsApi } from "@/api/endpoints";
 import { estErreur404, messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { BadgeEtat } from "@/components/Badges";
+import { BoutonsExport } from "@/components/BoutonsExport";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
 import { GestionCategories } from "@/components/GestionCategories";
 import { ImpressionEtiquettes } from "@/components/ImpressionEtiquettes";
@@ -13,7 +14,6 @@ import { Pagination } from "@/components/Pagination";
 import { useToast } from "@/components/Toast";
 import { formatFCFA, LIBELLES_ETAT } from "@/lib/format";
 import { useDebounce } from "@/lib/useDebounce";
-import { telecharger } from "@/lib/telecharger";
 import type { EtatMateriel } from "@/types";
 
 const ETATS: EtatMateriel[] = ["disponible", "en_pret", "en_reparation", "hors_service"];
@@ -22,6 +22,7 @@ const PAGE_SIZE = 20;
 export function MaterielsPage() {
   const { peut } = useAuth();
   const peutGerer = peut("magasin.gestion");
+  const peutExporter = peut("magasin.exports");
   const navigate = useNavigate();
   const toast = useToast();
   const champ = useRef<HTMLInputElement>(null);
@@ -51,23 +52,6 @@ export function MaterielsPage() {
     placeholderData: keepPreviousData,
   });
 
-  const [exportEnCours, setExportEnCours] = useState(false);
-  const exporter = async () => {
-    setExportEnCours(true);
-    try {
-      const nom = await telecharger(
-        "/magasin/exports/materiels.xlsx",
-        { q, categorie_id: categorie ? Number(categorie) : null, etat },
-        "materiel.xlsx",
-      );
-      toast.succes(`Export « ${nom} » prêt.`);
-    } catch (err) {
-      toast.erreur(messageErreur(err));
-    } finally {
-      setExportEnCours(false);
-    }
-  };
-
   // Douchette : le scan se termine par « Entrée » → recherche exacte par code-barre
   const surTouche = async (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
@@ -93,9 +77,13 @@ export function MaterielsPage() {
         sousTitre={data ? `${data.total} article(s)` : undefined}
         actions={
           <>
-            <button type="button" className="btn-secondary" onClick={exporter} disabled={exportEnCours} title="Exporter la liste filtrée">
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> {exportEnCours ? "Export…" : "Excel"}
-            </button>
+            {peutExporter && (
+              <BoutonsExport
+                url="/magasin/exports/materiels"
+                params={{ q, categorie_id: categorie ? Number(categorie) : null, etat }}
+                nom="materiel"
+              />
+            )}
             {data && data.items.length > 0 && (
               <button type="button" className="btn-secondary" onClick={() => setEtiquettesOuvert(true)} title="Étiquettes des matériels affichés">
                 <Printer className="h-4 w-4" /> Étiquettes de la page

@@ -60,10 +60,11 @@ def calculer(db_auth: Session, db_magasin: Session, db_info: Session) -> Tableau
     tb = stats_info.tableau_bord(db_info, parametres.entier(db_auth, "seuil_renouvellement_ans"))
     informatique = IndicateursInformatique(
         total=tb.total, en_service=tb.par_etat.get("en_service", 0), en_stock=tb.par_etat.get("en_stock", 0),
+        en_pret=tb.par_etat.get("en_pret", 0),
         en_maintenance=tb.par_etat.get("en_maintenance", 0), interventions_ouvertes=tb.interventions_ouvertes,
         interventions_urgentes=tb.interventions_urgentes, garanties_a_echeance=len(tb.garanties_a_echeance),
         a_renouveler=len(tb.a_renouveler), licences_a_echeance=tb.licences_a_echeance,
-        prets_en_retard=tb.prets_en_retard,
+        licences_depassees=tb.licences_depassees, prets_en_retard=tb.prets_en_retard,
     )
     securite = _securite(db_auth)
     etat_sauvegardes = sauvegardes.etat()
@@ -81,6 +82,13 @@ def calculer(db_auth: Session, db_magasin: Session, db_info: Session) -> Tableau
     if magasin.retards:
         alertes.append(AlerteOut(niveau="attention", secteur="magasin",
                                  message=f"{magasin.retards} matériel(s) du Magasin en retard de retour."))
+    if informatique.prets_en_retard:
+        alertes.append(AlerteOut(niveau="attention", secteur="informatique",
+                                 message=f"{informatique.prets_en_retard} équipement(s) informatique(s) en retard de retour."))
+    if informatique.licences_depassees:
+        alertes.append(AlerteOut(niveau="attention", secteur="informatique",
+                                 message=f"{informatique.licences_depassees} logiciel(s) installé(s) au-delà des licences "
+                                         "achetées."))
     if informatique.interventions_urgentes:
         alertes.append(AlerteOut(niveau="attention", secteur="informatique",
                                  message=f"{informatique.interventions_urgentes} intervention(s) urgente(s) en cours."))

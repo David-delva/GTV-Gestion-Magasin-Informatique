@@ -5,7 +5,8 @@ import { AlarmClock, ArrowLeftRight, CheckCircle2, Database, LogOut, Package, Pa
 import { devApi, mouvementsApi, statsApi } from "@/api/endpoints";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
-import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
+import { Chargement, EnTetePage, MessageErreur } from "@/components/Feedback";
+import { Panneau, PanneauVide } from "@/components/Panneau";
 import { TableMouvements } from "@/components/TableMouvements";
 import { useToast } from "@/components/Toast";
 import { formatDateHeure } from "@/lib/format";
@@ -43,8 +44,9 @@ export function DashboardPage() {
   if (!data) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-4 tb:h-full tb:min-h-0">
       <EnTetePage
+        compact
         titre="Tableau de bord"
         sousTitre={`Bonjour ${user?.nom_complet ?? ""}. Voici l'état du magasin.`}
         actions={
@@ -63,60 +65,58 @@ export function DashboardPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        <Carte titre="Matériels" valeur={data.total} icone={<Package className="h-5 w-5 text-brand-600" />} accent="border-t-brand-600" lien="/magasin/materiels" />
-        <Carte titre="Disponibles" valeur={data.par_etat.disponible} icone={<PackageCheck className="h-5 w-5 text-emerald-600" />} accent="border-t-emerald-500" />
-        <Carte titre="En prêt" valeur={data.par_etat.en_pret} icone={<ArrowLeftRight className="h-5 w-5 text-orange-500" />} accent="border-t-orange-400" lien="/magasin/mouvements?statut=en_cours" />
-        <Carte titre="En réparation" valeur={data.par_etat.en_reparation} icone={<Wrench className="h-5 w-5 text-slate-500" />} accent="border-t-slate-400" sous={data.par_etat.hors_service ? `+ ${data.par_etat.hors_service} hors service` : undefined} />
+      <div className="grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <Carte titre="Matériels" valeur={data.total} icone={<Package className="text-brand-600" />} accent="border-t-brand-600" lien="/magasin/materiels" />
+        <Carte titre="Disponibles" valeur={data.par_etat.disponible} icone={<PackageCheck className="text-emerald-600" />} accent="border-t-emerald-500" />
+        <Carte titre="En prêt" valeur={data.par_etat.en_pret} icone={<ArrowLeftRight className="text-orange-500" />} accent="border-t-orange-400" lien="/magasin/mouvements?statut=en_cours" />
+        <Carte titre="En réparation" valeur={data.par_etat.en_reparation} icone={<Wrench className="text-slate-500" />} accent="border-t-slate-400" sous={data.par_etat.hors_service ? `+ ${data.par_etat.hors_service} hors service` : undefined} />
         <Carte
           titre="En retard"
           valeur={data.nb_retards}
-          icone={<AlarmClock className="h-5 w-5 text-direct-600" />}
+          icone={<AlarmClock className="text-direct-600" />}
           accent="border-t-direct-500"
           alerte={data.nb_retards > 0}
           lien="/magasin/mouvements?statut=en_retard"
         />
-        <Carte titre="Sorties du jour" valeur={data.sorties_jour} icone={<LogOut className="h-5 w-5 text-ciel-500" />} accent="border-t-ciel-400" sous={`${data.retours_jour} retour(s) aujourd'hui`} />
+        <Carte titre="Sorties du jour" valeur={data.sorties_jour} icone={<LogOut className="text-ciel-500" />} accent="border-t-ciel-400" sous={`${data.retours_jour} retour(s) aujourd'hui`} />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <div className="card overflow-hidden xl:col-span-2">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-            <h2 className="font-semibold text-brand-900">Derniers mouvements</h2>
-            <Link to="/magasin/mouvements" className="text-sm text-brand-700 hover:underline">
-              Tout voir
-            </Link>
-          </div>
+      <div className="grid gap-4 lg:grid-cols-2 tb:grid-cols-[minmax(0,1fr)_21rem] tb:min-h-[17rem] tb:flex-1 tb:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]">
+        <Panneau titre="Derniers mouvements" lien="/magasin/mouvements" className="max-h-[28rem] lg:col-span-2 tb:col-span-1 tb:row-span-2 tb:max-h-none">
           {data.derniers_mouvements.length === 0 ? (
-            <EtatVide titre="Aucun mouvement" description="Les sorties et retours apparaîtront ici." />
+            <PanneauVide texte="Les sorties et retours apparaîtront ici." />
           ) : (
-            <TableMouvements mouvements={data.derniers_mouvements} peutRetourner={peutGerer} />
+            <TableMouvements mouvements={data.derniers_mouvements} peutRetourner={peutGerer} compact />
           )}
-        </div>
+        </Panneau>
 
-        <div className={`card overflow-hidden ${retards.length ? "border-red-200" : ""}`}>
-          <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-3">
-            <AlarmClock className="h-4 w-4 text-red-600" />
-            <h2 className="font-semibold text-brand-900">Retards ({retards.length})</h2>
-          </div>
+        <Panneau
+          titre="Retards"
+          icone={<AlarmClock className="text-red-600" />}
+          compteur={retards.length}
+          alerte={retards.length > 0}
+          lien={retards.length ? "/magasin/mouvements?statut=en_retard" : undefined}
+          className="max-h-[20rem] tb:max-h-none"
+        >
           {retards.length === 0 ? (
-            <EtatVide icone={<CheckCircle2 className="h-10 w-10 text-emerald-400" />} titre="Aucun retard" description="Tout le matériel prêté est dans les délais." />
+            <PanneauVide icone={<CheckCircle2 className="text-emerald-400" />} texte="Tout le matériel prêté est dans les délais." />
           ) : (
             <ul className="divide-y divide-slate-100">
               {retards.map((r) => (
                 <li key={r.id}>
                   <button
                     type="button"
-                    className="w-full px-5 py-3 text-left hover:bg-red-50"
+                    className="w-full px-4 py-2 text-left text-sm hover:bg-red-50 focus-visible:bg-red-50 focus-visible:outline-none"
                     onClick={() => navigate(peutGerer ? `/magasin/mouvements/${r.id}/retour` : `/magasin/materiels/${r.materiel_id}`)}
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-baseline justify-between gap-2">
                       <span className="font-medium text-brand-800">{r.materiel_reference}</span>
-                      <span className="text-xs font-semibold text-red-600">prévu {formatDateHeure(r.date_retour_prevue)}</span>
+                      <span className="chiffres shrink-0 text-xs font-semibold text-red-600">prévu {formatDateHeure(r.date_retour_prevue)}</span>
                     </div>
-                    <div className="truncate text-sm text-slate-500">{r.materiel_designation}</div>
-                    <div className="text-sm text-slate-700">
-                      {r.emprunteur_nom}
+                    <div className="truncate text-xs text-slate-500">
+                      {r.materiel_designation}
+                      <span className="text-slate-400"> · </span>
+                      <span className="text-slate-700">{r.emprunteur_nom}</span>
                       {r.emprunteur_service && <span className="text-slate-400">, {r.emprunteur_service}</span>}
                     </div>
                   </button>
@@ -124,38 +124,35 @@ export function DashboardPage() {
               ))}
             </ul>
           )}
-        </div>
-      </div>
+        </Panneau>
 
-      {data.par_categorie.length > 0 && (
-        <div className="card overflow-hidden">
-          <div className="border-b border-slate-200 px-5 py-3">
-            <h2 className="font-semibold text-brand-900">Parc par catégorie</h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="table-base">
+        <Panneau titre="Parc par catégorie" compteur={data.par_categorie.length} className="max-h-[20rem] tb:max-h-none">
+          {data.par_categorie.length === 0 ? (
+            <PanneauVide texte="Aucune catégorie utilisée." />
+          ) : (
+            <table className="table-base w-full table-fixed [&_tbody_td]:!py-1.5 [&_td]:!px-3 [&_th]:!px-3 [&_thead_th]:!py-2">
               <thead>
                 <tr>
                   <th>Catégorie</th>
-                  <th className="!text-right">Total</th>
-                  <th className="!text-right">Disponibles</th>
-                  <th className="!text-right">En prêt</th>
+                  <th className="w-16 !text-right" title="Total">Total</th>
+                  <th className="w-16 !text-right" title="Disponibles">Dispo.</th>
+                  <th className="w-14 !text-right" title="En prêt">Prêt</th>
                 </tr>
               </thead>
               <tbody>
                 {data.par_categorie.map((c) => (
                   <tr key={c.categorie}>
-                    <td>{c.categorie}</td>
-                    <td className="text-right font-medium">{c.total}</td>
-                    <td className="text-right text-emerald-700">{c.disponible}</td>
-                    <td className="text-right text-orange-700">{c.en_pret}</td>
+                    <td className="truncate" title={c.categorie}>{c.categorie}</td>
+                    <td className="chiffres text-right font-medium">{c.total}</td>
+                    <td className="chiffres text-right text-emerald-700">{c.disponible}</td>
+                    <td className="chiffres text-right text-orange-700">{c.en_pret}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
+          )}
+        </Panneau>
+      </div>
     </div>
   );
 }
