@@ -129,7 +129,7 @@ export function InventaireInfoSessionPage() {
       </div>
 
       {ouvert && peutGerer && (
-        <form onSubmit={soumettre} className="card grid gap-3 p-4 md:grid-cols-[1fr_260px_auto]">
+        <form onSubmit={soumettre} className="card grid gap-3 p-4 lg:grid-cols-[1fr_260px_auto]">
           <div className="relative">
             <ScanBarcode className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
             <input

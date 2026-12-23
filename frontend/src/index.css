@@ -58,6 +58,14 @@
     --p-direct-600: 200 34 42;
     --p-direct-700: 163 27 34;
 
+    /* Vert « validé » et ambre « attention » : statuts des notifications */
+    --p-vert-50: 237 248 242;
+    --p-vert-600: 22 128 84;
+    --p-vert-700: 17 102 67;
+    --p-ambre-50: 254 246 231;
+    --p-ambre-600: 184 110 8;
+    --p-ambre-700: 146 86 6;
+
     --p-blanc: 255 255 255;
 
     /* ---- 2. Sémantiques ---- */
@@ -77,6 +85,16 @@
     --couleur-texte-titre: var(--p-bleu-950);
     --couleur-texte-doux: var(--p-encre-500);
     --couleur-focus: var(--p-ciel-400);
+
+    /* Statuts (notifications, messages) : couleur forte + fond doux */
+    --statut-succes: var(--p-vert-600);
+    --statut-succes-doux: var(--p-vert-50);
+    --statut-erreur: var(--p-direct-600);
+    --statut-erreur-doux: var(--p-direct-50);
+    --statut-avertissement: var(--p-ambre-600);
+    --statut-avertissement-doux: var(--p-ambre-50);
+    --statut-info: var(--p-bleu-600);
+    --statut-info-doux: var(--p-bleu-50);
 
     --degrade-gtv: linear-gradient(90deg, rgb(var(--p-bleu-600)) 0%, rgb(var(--p-bleu-500)) 55%, rgb(var(--p-ciel-400)) 100%);
 
@@ -98,6 +116,25 @@
     --menu-largeur: 15rem;
     --entete-hauteur: 3.75rem;
     --carte-ombre: 0 1px 2px rgb(var(--p-bleu-950) / 0.06);
+    --selection-fond: var(--p-bleu-900);
+    --planning-libelle: 14rem;
+    --planning-ligne: 2.25rem;
+    --planning-jour-min: 2.5rem;
+    --planning-reservation: var(--p-bleu-600);
+    --planning-pret: var(--p-vert-600);
+
+    /* Notifications : toasts (bas droite) et centre de notifications (en-tête) */
+    --toast-largeur: 23.5rem;
+    --toast-fond: var(--couleur-surface);
+    --toast-bordure: var(--couleur-bordure);
+    --toast-ombre: 0 12px 28px -10px rgb(var(--p-bleu-950) / 0.32), 0 2px 6px rgb(var(--p-bleu-950) / 0.08);
+    --toast-entree: 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    --toast-sortie: 140ms ease-in;
+    --panneau-notif-largeur: 25rem;
+
+    /* Tableaux de données */
+    --tableau-entete-hauteur: 2.25rem;
+    --tableau-ligne-hauteur: 2.375rem;
   }
 
   html,
@@ -203,25 +240,311 @@
     box-shadow: var(--carte-ombre);
   }
 
-  /* ---- Tableaux ---- */
+  /* ---- Tableaux de données ----
+   * Denses (ligne ≈ 38 px) mais lisibles : en-tête discret en petites capitales, filets fins,
+   * chiffres à chasse fixe, survol et focus clavier visibles. Les cellules ne passent pas à la ligne
+   * (« nowrap ») : une colonne trop longue se tronque avec « truncate » + title, jamais le tableau entier.
+   */
   .table-base {
-    @apply min-w-full text-sm;
+    @apply min-w-full border-separate border-spacing-0 text-sm;
+    font-variant-numeric: tabular-nums;
   }
   .table-base thead th {
-    @apply px-4 py-2.5 text-left text-[13px] font-semibold uppercase text-slate-500;
+    @apply whitespace-nowrap px-3 text-left align-middle text-[0.72rem] font-semibold uppercase text-slate-500 first:pl-4 last:pr-4;
+    height: var(--tableau-entete-hauteur);
     font-family: var(--police-titre);
-    letter-spacing: 0.06em;
+    letter-spacing: 0.07em;
     background: rgb(var(--couleur-surface-creuse));
-    border-bottom: 2px solid rgb(var(--couleur-bordure));
+    border-bottom: 1px solid rgb(var(--couleur-bordure));
   }
   .table-base tbody td {
-    @apply whitespace-nowrap px-4 py-2.5 text-slate-700;
+    @apply whitespace-nowrap px-3 py-2 align-middle text-slate-700 first:pl-4 last:pr-4;
+    height: var(--tableau-ligne-hauteur);
+    border-bottom: 1px solid rgb(var(--couleur-bordure) / 0.6);
+  }
+  .table-base tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  /* Première colonne = identifiant de la ligne : légèrement appuyée */
+  .table-base tbody td:first-child {
+    @apply font-medium text-slate-800;
   }
   .table-base tbody tr {
-    @apply border-t border-slate-100;
+    transition: background-color 120ms ease-out;
   }
-  .table-base tbody tr:hover {
-    background: rgb(var(--couleur-primaire-doux) / 0.6);
+  .table-base tbody tr:hover,
+  .table-base tbody tr:focus-within {
+    background: rgb(var(--couleur-primaire-doux) / 0.7);
+  }
+  /* Ligne cliquable ou repérée au clavier : liseré bleu à gauche */
+  .table-base tbody tr:focus-within td:first-child {
+    box-shadow: inset 3px 0 0 rgb(var(--couleur-primaire));
+  }
+  /* Sous-ligne grise (service, n° de série…) sous la valeur principale */
+  .table-base tbody td .text-xs {
+    @apply font-normal;
+  }
+  /* Les boutons d'action restent discrets tant que la ligne n'est pas survolée */
+  .table-base tbody td .btn-ghost {
+    @apply text-slate-400;
+  }
+  .table-base tbody tr:hover .btn-ghost,
+  .table-base tbody .btn-ghost:focus-visible {
+    @apply text-slate-700;
+  }
+  .table-base tbody tr:hover .btn-ghost.text-red-600 {
+    color: theme("colors.red.600");
+  }
+  .table-base tbody tr:hover .btn-ghost.text-emerald-600 {
+    color: theme("colors.emerald.600");
+  }
+
+  /* ---- Tableaux avancés (v2) : tri, sélection, barre d'actions ---- */
+  .entete-triable {
+    @apply -mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 uppercase;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+  .entete-triable svg {
+    opacity: 0.35;
+    transition: opacity 120ms ease-out;
+  }
+  .entete-triable:hover {
+    color: rgb(var(--couleur-texte-titre));
+  }
+  .entete-triable:hover svg,
+  .entete-triable-actif svg {
+    opacity: 1;
+  }
+  .entete-triable-actif {
+    color: rgb(var(--couleur-primaire));
+  }
+  .entete-triable:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgb(var(--couleur-focus));
+  }
+  .table-base .col-case {
+    @apply w-10 !pr-0;
+  }
+  .case-selection {
+    @apply h-4 w-4 cursor-pointer align-middle;
+    accent-color: rgb(var(--couleur-primaire));
+  }
+  .table-base tbody tr.ligne-cochee {
+    background: rgb(var(--couleur-primaire-doux));
+  }
+  .barre-selection {
+    @apply sticky bottom-3 z-20 mt-3 flex flex-wrap items-center gap-3 px-4 py-2.5 text-white shadow-xl;
+    background: rgb(var(--selection-fond));
+    border-radius: var(--rayon-carte);
+    animation: barre-entree 160ms ease-out;
+  }
+  .barre-selection .btn-secondary {
+    @apply border-white/25 bg-white/10 text-white;
+  }
+  .barre-selection .btn-secondary:hover:not(:disabled) {
+    @apply bg-white/20;
+  }
+  .barre-selection .input {
+    @apply border-white/25 bg-white text-slate-800;
+    min-height: 2rem;
+  }
+  .barre-selection-fermer {
+    @apply flex h-8 w-8 items-center justify-center rounded text-white/80 hover:bg-white/15 hover:text-white;
+  }
+  @keyframes barre-entree {
+    from {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+  }
+
+  /* ---- Planning des réservations (v2) ----
+   * Une ligne par matériel ; chaque jour est une colonne de largeur fixe. Les barres sont placées en
+   * pourcentage de la période affichée (début/fin à la minute près), au-dessus de la grille des jours.
+   */
+  .planning {
+    @apply relative overflow-auto;
+    max-height: calc(100vh - 15rem);
+  }
+  .planning-grille {
+    display: grid;
+    grid-template-columns: var(--planning-libelle) 1fr;
+    min-width: calc(var(--planning-libelle) + var(--planning-jours) * var(--planning-jour-min));
+  }
+  .planning-entete {
+    @apply sticky top-0 z-20;
+    background: rgb(var(--couleur-surface-creuse));
+    border-bottom: 1px solid rgb(var(--couleur-bordure));
+  }
+  .planning-coin {
+    @apply sticky left-0 top-0 z-30 flex items-end px-3 pb-1.5 text-[0.72rem] font-semibold uppercase text-slate-500;
+    font-family: var(--police-titre);
+    letter-spacing: 0.07em;
+    background: rgb(var(--couleur-surface-creuse));
+    border-bottom: 1px solid rgb(var(--couleur-bordure));
+    border-right: 1px solid rgb(var(--couleur-bordure));
+  }
+  .planning-jours {
+    display: grid;
+    grid-template-columns: repeat(var(--planning-jours), minmax(var(--planning-jour-min), 1fr));
+  }
+  .planning-jour {
+    @apply flex flex-col items-center justify-center py-1 text-center leading-tight;
+    border-left: 1px solid rgb(var(--couleur-bordure) / 0.6);
+    height: 2.75rem;
+  }
+  .planning-jour-nom {
+    @apply text-[0.66rem] uppercase text-slate-500;
+    letter-spacing: 0.06em;
+  }
+  .planning-jour-num {
+    @apply chiffres text-sm font-semibold text-slate-700;
+  }
+  .planning-jour.est-weekend {
+    background: rgb(var(--p-encre-100));
+  }
+  .planning-jour.est-aujourdhui {
+    box-shadow: inset 0 -3px 0 rgb(var(--couleur-primaire));
+  }
+  .planning-jour.est-aujourdhui .planning-jour-num {
+    color: rgb(var(--couleur-primaire));
+  }
+  .planning-libelle {
+    @apply sticky left-0 z-10 flex min-w-0 flex-col justify-center bg-white px-3 leading-tight;
+    height: var(--planning-ligne);
+    border-right: 1px solid rgb(var(--couleur-bordure));
+    border-bottom: 1px solid rgb(var(--couleur-bordure) / 0.6);
+  }
+  .planning-categorie {
+    @apply sticky left-0 z-10 px-3 pb-1 pt-3 text-[0.72rem] font-semibold uppercase text-brand-700;
+    font-family: var(--police-titre);
+    letter-spacing: 0.07em;
+    grid-column: 1 / -1;
+    background: rgb(var(--couleur-surface));
+    border-bottom: 1px solid rgb(var(--couleur-bordure) / 0.6);
+  }
+  .planning-piste {
+    @apply relative select-none;
+    height: var(--planning-ligne);
+    border-bottom: 1px solid rgb(var(--couleur-bordure) / 0.6);
+    cursor: crosshair;
+  }
+  .planning-piste.lecture-seule {
+    cursor: default;
+  }
+  .planning-piste:hover {
+    background: rgb(var(--couleur-primaire-doux) / 0.45);
+  }
+  .planning-fond-jour {
+    @apply absolute inset-y-0;
+    border-left: 1px solid rgb(var(--couleur-bordure) / 0.45);
+  }
+  .planning-fond-jour.est-weekend {
+    background: rgb(var(--p-encre-100) / 0.7);
+  }
+  .planning-maintenant {
+    @apply pointer-events-none absolute inset-y-0 z-[5] w-0.5;
+    background: rgb(var(--couleur-alerte));
+  }
+  .planning-barre {
+    @apply absolute z-[6] flex items-center gap-1 overflow-hidden whitespace-nowrap px-1.5 text-left text-xs font-medium;
+    top: 5px;
+    bottom: 5px;
+    border-radius: var(--rayon-pastille);
+    min-width: 6px;
+    transition: filter 120ms ease-out, box-shadow 120ms ease-out;
+  }
+  .planning-barre:hover,
+  .planning-barre:focus-visible {
+    filter: brightness(1.06);
+    box-shadow: 0 0 0 2px rgb(var(--couleur-focus));
+    outline: none;
+    z-index: 7;
+  }
+  .planning-barre.reservation {
+    background: rgb(var(--planning-reservation));
+    color: white;
+  }
+  .planning-barre.reservation.non-honoree {
+    background: repeating-linear-gradient(135deg, rgb(var(--statut-avertissement)) 0 6px, rgb(var(--p-ambre-700)) 6px 12px);
+  }
+  .planning-barre.pret {
+    background: rgb(var(--planning-pret));
+    color: white;
+  }
+  .planning-barre.pret.rendu {
+    background: rgb(var(--p-encre-300));
+    color: rgb(var(--p-encre-800));
+  }
+  .planning-barre.pret.retard {
+    background: rgb(var(--couleur-alerte));
+  }
+  .planning-brouillon {
+    @apply pointer-events-none absolute z-[8];
+    top: 4px;
+    bottom: 4px;
+    border: 2px dashed rgb(var(--couleur-primaire));
+    background: rgb(var(--couleur-primaire) / 0.12);
+    border-radius: var(--rayon-pastille);
+  }
+  .legende-pastille {
+    @apply inline-block h-3 w-5 align-middle;
+    border-radius: var(--rayon-pastille);
+  }
+
+  /* ---- Palette de commandes Ctrl+K (v2) ---- */
+  .palette {
+    @apply flex max-h-[min(34rem,80vh)] w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl;
+    border-radius: var(--rayon-carte);
+    border: 1px solid rgb(var(--couleur-bordure));
+    animation: palette-entree 140ms ease-out;
+  }
+  .palette-saisie {
+    @apply w-full border-0 bg-transparent py-4 pl-12 pr-16 text-base outline-none placeholder:text-slate-400;
+    color: rgb(var(--couleur-texte));
+  }
+  .palette-groupe {
+    @apply px-4 pb-1 pt-3 text-[0.7rem] font-semibold uppercase text-slate-500;
+    font-family: var(--police-titre);
+    letter-spacing: 0.07em;
+  }
+  .palette-option {
+    @apply mx-2 flex cursor-pointer items-center gap-3 rounded px-3 py-2 text-sm;
+    color: rgb(var(--couleur-texte));
+  }
+  .palette-option[aria-selected="true"] {
+    background: rgb(var(--couleur-primaire-doux));
+    box-shadow: inset 3px 0 0 rgb(var(--couleur-primaire));
+  }
+  .palette-option-icone {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded text-brand-600;
+    background: rgb(var(--couleur-surface-creuse));
+  }
+  .touche {
+    @apply inline-flex min-w-[1.4rem] items-center justify-center rounded border px-1 py-px font-sans text-[0.68rem] font-semibold text-slate-500;
+    border-color: rgb(var(--couleur-bordure-forte));
+    background: rgb(var(--couleur-surface-creuse));
+  }
+  .bouton-recherche {
+    @apply flex h-9 items-center gap-2 rounded border px-3 text-sm text-slate-500 transition-colors hover:text-slate-700;
+    border-color: rgb(var(--couleur-bordure));
+    background: rgb(var(--couleur-surface-creuse));
+  }
+  .bouton-recherche:hover {
+    border-color: rgb(var(--couleur-bordure-forte));
+  }
+  @keyframes palette-entree {
+    from {
+      transform: translateY(-6px) scale(0.99);
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .palette,
+    .barre-selection {
+      animation: none;
+    }
   }
 
   /* ---- Éléments d'identité ---- */
@@ -263,5 +586,135 @@
   html,
   body {
     background: #fff !important;
+  }
+}
+
+/* ---- Notifications ---- */
+@layer components {
+  .toast {
+    @apply pointer-events-auto relative flex gap-3 overflow-hidden border py-3 pl-4 pr-2 text-sm;
+    width: var(--toast-largeur);
+    max-width: calc(100vw - 2rem);
+    background: rgb(var(--toast-fond));
+    border-color: rgb(var(--toast-bordure));
+    border-radius: var(--rayon-carte);
+    box-shadow: var(--toast-ombre);
+    animation: toast-entree var(--toast-entree) both;
+  }
+  .toast[data-sortie="1"] {
+    animation: toast-sortie var(--toast-sortie) both;
+  }
+  /* Liseré de couleur à gauche + pastille d'icône : le statut se lit sans lire le texte */
+  .toast::before {
+    content: "";
+    @apply absolute inset-y-0 left-0 w-[3px];
+    background: rgb(var(--toast-statut));
+  }
+  .toast-icone {
+    @apply flex h-7 w-7 shrink-0 items-center justify-center;
+    border-radius: var(--rayon-controle);
+    color: rgb(var(--toast-statut));
+    background: rgb(var(--toast-statut-doux));
+  }
+  .toast-surtitre {
+    @apply font-display text-[0.7rem] font-bold uppercase tracking-[0.08em];
+    color: rgb(var(--toast-statut));
+  }
+  /* Temps restant : se fige quand la souris survole la pile */
+  .toast-progression {
+    @apply absolute bottom-0 left-0 h-[2px] w-full origin-left;
+    background: rgb(var(--toast-statut) / 0.45);
+    animation: toast-progression linear both;
+  }
+  .pile-toasts:hover .toast-progression,
+  .pile-toasts:focus-within .toast-progression {
+    animation-play-state: paused;
+  }
+  .statut-succes {
+    --toast-statut: var(--statut-succes);
+    --toast-statut-doux: var(--statut-succes-doux);
+  }
+  .statut-erreur {
+    --toast-statut: var(--statut-erreur);
+    --toast-statut-doux: var(--statut-erreur-doux);
+  }
+  .statut-avertissement {
+    --toast-statut: var(--statut-avertissement);
+    --toast-statut-doux: var(--statut-avertissement-doux);
+  }
+  .statut-info {
+    --toast-statut: var(--statut-info);
+    --toast-statut-doux: var(--statut-info-doux);
+  }
+  .panneau-notif {
+    @apply absolute right-0 top-full z-50 mt-2 flex max-h-[min(34rem,calc(100vh-5rem))] flex-col overflow-hidden border bg-white;
+    width: var(--panneau-notif-largeur);
+    border-color: rgb(var(--couleur-bordure));
+    border-radius: var(--rayon-carte);
+    box-shadow: var(--toast-ombre);
+    animation: panneau-entree var(--toast-entree) both;
+  }
+}
+
+@keyframes toast-entree {
+  from {
+    opacity: 0;
+    transform: translateX(1rem) scale(0.98);
+  }
+}
+@keyframes toast-sortie {
+  to {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
+}
+@keyframes toast-progression {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes panneau-entree {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast[data-sortie="1"],
+  .panneau-notif {
+    animation: none;
+  }
+}
+
+/* ---- Responsive : barres de filtres ----
+ * Bureau (≥ 1024 px) : largeurs fixes d'origine. Fenêtre réduite / tablette : les champs se partagent
+ * la largeur. Téléphone (< 640 px) : un champ par ligne. La recherche occupe toujours la ligne entière.
+ */
+@media (max-width: 1023px) {
+  .barre-filtres > * {
+    flex: 1 1 11rem;
+    min-width: 0;
+  }
+  .barre-filtres .input,
+  .barre-filtres > .relative {
+    width: 100%;
+  }
+  .barre-filtres > .relative:has(input:not([type="date"])) {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 639px) {
+  .barre-filtres > * {
+    flex-basis: 100%;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  /* Grille de filtres : la recherche (1re case) sur toute la largeur, les listes deux par deux */
+  .barre-grille > :first-child {
+    grid-column: 1 / -1;
   }
 }

@@ -259,6 +259,11 @@ Le détail est dans docs\RAPPORT_VALIDATION.md.
   fermées, données revenues), fermeture propre en 5 s, second lancement sans assistant.
   /api/docs répond 404 dans l'exe. La version dossier (68 Mo) démarre en 3,6 s.
 - Droits du dossier : icacls pose bien utilisateur, SYSTEM et Administrateurs sans héritage.
+- Manuel PDF (19/12/2026) : docs\MANUEL_UTILISATEUR_GTV_GESTION.pdf, 58 pages et 80 captures.
+  Les captures viennent de l'application lancée sur une racine d'essai hors du projet, avec les
+  données fictives de charger_donnees_essai.py : un compte par rôle, Super Admin compris. Pour
+  chaque compte, le manuel montre son menu et les boutons qu'il voit ou ne voit pas. Aucun mot
+  de passe ni chemin personnel n'apparaît dans le PDF.
 
 
 ------------------------------------------------------------------------------------------------
@@ -366,6 +371,14 @@ Installateur (après accord pour installer Inno Setup)
   racine séparée. Les placer dans le dossier réel aurait bloqué l'import de GTV Stock, qui exige
   une base Magasin vide. Le service refuse un prêt avec un retour dans le passé : le script crée
   le prêt avec une date future puis recule ses dates en base pour simuler le retard.
+- Boutons d'export visibles en Consultation Magasin (trouvé en préparant le manuel, le
+  19/12/2026) : un compte Consultation voyait « Excel » et « PDF » dans Matériel, Mouvements,
+  Inventaire et Rapports, et le serveur répondait 403 au clic. Le serveur était juste, seul
+  l'affichage trompait. Correction : ces boutons ne s'affichent qu'avec la permission
+  magasin.exports (pages\magasin\MaterielsPage.tsx, MouvementsPage.tsx,
+  InventaireSessionPage.tsx, RapportsPage.tsx). « Imprimer » reste visible pour tous.
+  Vérifié : tsc, 21 tests vitest, build, nouvelles captures. Les exe de dist\ ont été
+  construits avant cette correction : relancer build.bat pour l'y inclure.
 - Toujours travailler sur une copie des données réelles, arrêter seulement les processus lancés
   soi-même, ne jamais piloter le clavier ou la souris du poste.
 
@@ -379,4 +392,6 @@ Installateur (après accord pour installer Inno Setup)
   désinstallation (données gardées par défaut).
 - Tests à faire sur le poste par l'utilisateur : Wi-Fi et Ethernet coupés, Windows 11, impression
   réelle d'un bon, douchette réelle, copie vers une vraie clé USB.
-- Premier commit du dépôt local quand l'utilisateur le demande.
+- Reconstruire les exe (build.bat) pour y inclure la correction des boutons d'export.
+- Commiter le manuel PDF et cette correction quand l'utilisateur le demande (le premier commit
+  a été poussé le 19/12/2026 sur GitHub).

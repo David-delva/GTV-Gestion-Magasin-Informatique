@@ -221,7 +221,7 @@ def test_blocage_persiste_apres_redemarrage(client, racine):
     for _ in range(5):
         client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": "mauvais"})
     fermer_tout()
-    with TestClient(create_app()) as neuf:
+    with TestClient(create_app(), base_url="http://127.0.0.1") as neuf:
         r = neuf.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_MDP})
         assert r.status_code == 429
 

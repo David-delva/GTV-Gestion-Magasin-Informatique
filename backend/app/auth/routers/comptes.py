@@ -28,11 +28,12 @@ router = APIRouter(prefix="/admin", tags=["administration"])
 def lister(
     q: str | None = None,
     actif: bool | None = None,
+    tri: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
     db: Session = Depends(get_db_auth),
 ) -> Page[CompteOut]:
-    items, total, page, page_size = svc.lister(db, q=q, actif=actif, page=page, page_size=page_size)
+    items, total, page, page_size = svc.lister(db, q=q, actif=actif, tri=tri, page=page, page_size=page_size)
     return Page[CompteOut](items=items, total=total, page=page, page_size=page_size)
 
 

@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Power, Search, Users } from "lucide-react";
 import { emprunteursApi } from "@/api/endpoints";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { EnTeteTriable } from "@/components/TableauAvance";
 import { BadgeActif } from "@/components/Badges";
 import { EmprunteurForm } from "@/components/EmprunteurForm";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
 import { ConfirmDialog, Modal } from "@/components/Modal";
 import { Pagination } from "@/components/Pagination";
 import { useToast } from "@/components/Toast";
+import { useTri } from "@/lib/tri";
 import { useDebounce } from "@/lib/useDebounce";
 import type { Emprunteur, EmprunteurPayload } from "@/types";
 
@@ -19,17 +22,20 @@ export function EmprunteursPage() {
   const gestion = peut("magasin.emprunteurs");
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [saisie, setSaisie] = useState("");
+  const [paramsUrl] = useSearchParams();
+  // Recherche reçue de la palette Ctrl+K (?q=)
+  const [saisie, setSaisie] = useState(() => paramsUrl.get("q") ?? "");
   const q = useDebounce(saisie, 300);
   const [page, setPage] = useState(1);
+  const tri = useTri(useCallback(() => setPage(1), []));
   const [formulaire, setFormulaire] = useState<{ ouvert: boolean; cible?: Emprunteur }>({ ouvert: false });
   const [cibleStatut, setCibleStatut] = useState<Emprunteur | null>(null);
 
   useEffect(() => setPage(1), [q]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["emprunteurs", q, page],
-    queryFn: () => emprunteursApi.lister({ q, page, page_size: 20 }),
+    queryKey: ["emprunteurs", q, page, tri.valeur],
+    queryFn: () => emprunteursApi.lister({ q, tri: tri.valeur, page, page_size: 20 }),
     placeholderData: keepPreviousData,
   });
 
@@ -78,7 +84,7 @@ export function EmprunteursPage() {
         }
       />
 
-      <div className="mb-4 flex justify-end">
+      <div className="barre-filtres mb-4 flex justify-end">
         <div className="relative w-80">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
@@ -107,11 +113,11 @@ export function EmprunteursPage() {
               <table className="table-base">
                 <thead>
                   <tr>
-                    <th>Nom</th>
-                    <th>Service</th>
-                    <th>Téléphone</th>
-                    <th>E-mail</th>
-                    <th>Statut</th>
+                    <EnTeteTriable champ="nom_complet" tri={tri}>Nom</EnTeteTriable>
+                    <EnTeteTriable champ="service" tri={tri}>Service</EnTeteTriable>
+                    <EnTeteTriable champ="telephone" tri={tri}>Téléphone</EnTeteTriable>
+                    <EnTeteTriable champ="email" tri={tri}>E-mail</EnTeteTriable>
+                    <EnTeteTriable champ="actif" tri={tri}>Statut</EnTeteTriable>
                     {gestion && <th />}
                   </tr>
                 </thead>

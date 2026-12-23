@@ -23,6 +23,37 @@ elle peut être antidatée de 90 jours au plus.
 **Retour.** Scannez le matériel, indiquez son état au retour, imprimez le bon de retour si besoin.
 Les prêts en retard apparaissent en rouge sur le tableau de bord et dans une alerte à la connexion.
 
+**Réservations.** Magasin > Réservations > Nouvelle réservation : choisissez l'emprunteur, le motif
+(émission, tournage), le début et la fin, puis ajoutez le matériel en le scannant ou en le cherchant.
+La disponibilité de chaque matériel s'affiche aussitôt :
+- coche verte : libre sur la période ;
+- triangle orange : réservable, mais le matériel est en prêt avec un retour prévu après le début
+  (ou en retard) : vérifiez qu'il rentre à temps ;
+- croix rouge : déjà réservé par une autre équipe sur une période qui chevauche, ou en réparation /
+  hors service. La réservation est refusée tant que ce matériel reste dans la liste.
+
+Deux réservations peuvent se suivre : l'une peut commencer à l'heure exacte où l'autre finit.
+
+Le jour J, ouvrez la réservation et cliquez sur « Sortir maintenant » : chaque matériel est sorti au
+nom de l'emprunteur, avec un retour prévu à la fin de la réservation (bon de sortie habituel). La
+sortie est possible à partir de 2 jours avant le début. Si un matériel n'est plus disponible, les
+autres sont quand même sortis et le problème est signalé. « Liste de préparation » imprime la liste à
+cocher et à signer.
+
+Une réservation confirmée dont rien n'a été sorti 24 h après son début passe « non honorée » : elle
+continue de bloquer le matériel. Annulez-la pour le libérer.
+
+Une sortie ordinaire d'un matériel réservé par une autre équipe sur la période du prêt est refusée.
+Raccourcissez le prêt, sortez le matériel au nom de l'équipe qui l'a réservé ou annulez la
+réservation.
+
+**Planning.** Magasin > Planning montre une ligne par matériel et une barre par réservation (bleu),
+prêt en cours (vert), prêt en retard (rouge), prêt rendu (gris) ou réservation non honorée (hachures
+orange). Affichage semaine, 2 semaines ou mois ; flèches pour changer de période. Cliquez sur une barre
+pour ouvrir la réservation. Glissez sur une ligne pour réserver ce matériel sur les jours couverts.
+Les réservations du jour apparaissent aussi sur le tableau de bord (« À préparer aujourd'hui ») et
+dans la cloche de notifications. La fiche d'un matériel liste ses réservations à venir.
+
 **Inventaire.** Démarrez un inventaire puis scannez tout le matériel présent. Les manquants et les
 écarts d'état apparaissent à la clôture.
 
@@ -67,6 +98,37 @@ l'application.
 **Rapports.** Interventions d'une période, pannes par type, équipements les plus en panne, coût de la
 maintenance, valeur du parc. Exports Excel (parc, affectations, interventions, logiciels) et PDF
 (rapport de période, état complet du parc).
+
+## Listes : tri, sélection et actions en masse
+
+Cliquez sur le titre d'une colonne pour trier la liste : un clic trie par ordre croissant, un 2e clic
+par ordre décroissant, un 3e clic revient à l'ordre habituel. Le tri reste dans l'adresse de l'écran :
+il est conservé quand vous revenez en arrière.
+
+Dans les listes Matériel et Équipements, cochez des lignes (la case de l'en-tête coche toute la page).
+La sélection reste active quand vous changez de page. Une barre apparaît en bas de l'écran :
+- **Étiquettes** : imprime les étiquettes code-barre de la sélection ;
+- **Excel / PDF** : exporte seulement les lignes cochées ;
+- **Modifier…** : change en une fois l'état, l'emplacement ou la catégorie du matériel (l'emplacement,
+  le service ou le type des équipements). La modification est refusée en entier si un élément ne
+  peut pas être modifié, par exemple un matériel en prêt. Chaque élément modifié est inscrit au
+  journal.
+
+L'état d'un équipement informatique ne se change pas en masse : il dépend des affectations, prêts et
+interventions.
+
+## Recherche globale (Ctrl+K)
+
+Appuyez sur **Ctrl+K**, ou cliquez sur « Rechercher… » en haut de l'écran, depuis n'importe quel
+écran. Tapez au moins 2 caractères : matériel, emprunteurs, réservations, équipements, agents,
+interventions, logiciels et comptes s'affichent par groupe, selon vos droits. Tapez un numéro pour
+retrouver un bon de sortie. Flèches haut et bas pour choisir, Entrée pour ouvrir, Échap pour fermer.
+
+Sans saisie, la palette propose vos dernières recherches et des actions rapides (nouvelle sortie,
+nouvelle réservation, planning, ajouter du matériel…).
+
+Scannez une étiquette avec la palette ouverte : la fiche du matériel ou de l'équipement s'ouvre
+directement.
 
 ## Douchette
 

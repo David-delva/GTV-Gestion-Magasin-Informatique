@@ -24,6 +24,7 @@ from app.informatique.models import (
 from app.informatique.schemas import EquipementCreate, EquipementOut, EquipementUpdate
 from app.informatique.services import mouvements, references
 from app.informatique.services.journal import journaliser
+from app.core.commun import appliquer_tri
 
 CHAMPS_SUIVIS = (
     "identifiant", "type_id", "marque", "modele", "numero_serie", "configuration", "date_acquisition",
@@ -80,6 +81,21 @@ def par_code(db: Session, code: str) -> Equipement:
     return e
 
 
+COLONNES_TRI = {
+    "identifiant": Equipement.identifiant,
+    "type": select(func.lower(TypeEquipement.nom)).where(TypeEquipement.id == Equipement.type_id).scalar_subquery(),
+    "marque": func.lower(Equipement.marque),
+    "modele": func.lower(Equipement.modele),
+    "etat": Equipement.etat,
+    "service": func.lower(Equipement.service),
+    "agent": func.lower(Agent.nom_complet),
+    "emplacement": func.lower(Equipement.emplacement),
+    "fin_garantie": Equipement.fin_garantie,
+    "date_acquisition": Equipement.date_acquisition,
+    "valeur_achat": Equipement.valeur_achat,
+}
+
+
 def lister(
     db: Session,
     *,
@@ -90,10 +106,14 @@ def lister(
     agent_id: int | None = None,
     garantie_avant: date | None = None,
     inclure_reformes: bool = True,
+    ids: list[int] | None = None,
+    tri: str | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[list[EquipementOut], int, int, int]:
     requete = select(Equipement).outerjoin(Agent, Equipement.agent_id == Agent.id)
+    if ids:
+        requete = requete.where(Equipement.id.in_(ids))
     if etat:
         requete = requete.where(Equipement.etat == etat)
     elif not inclure_reformes:
@@ -114,7 +134,7 @@ def lister(
             func.lower(Equipement.numero_serie).like(motif), func.lower(Equipement.service).like(motif),
             func.lower(Equipement.emplacement).like(motif), func.lower(Agent.nom_complet).like(motif),
         ))
-    requete = requete.order_by(Equipement.identifiant)
+    requete = appliquer_tri(requete.order_by(Equipement.identifiant), tri, COLONNES_TRI)
     items, total, page, page_size = paginer(db, requete, page, page_size)
     return [vers_out(e) for e in items], total, page, page_size
 
@@ -137,6 +157,11 @@ def _verifier_unicite(db: Session, identifiant: str | None, numero_serie: str | 
             raise ErreurMetier(f"Ce code-barre est déjà utilisé ({autre}).")
 
 
+def _verifier_garantie(date_acquisition: date | None, fin_garantie: date | None) -> None:
+    if date_acquisition and fin_garantie and fin_garantie < date_acquisition:
+        raise ErreurMetier("La fin de garantie ne peut pas précéder la date d'acquisition.")
+
+
 def _verifier_type(db: Session, type_id: int) -> TypeEquipement:
     t = db.get(TypeEquipement, type_id)
     if t is None:
@@ -146,11 +171,13 @@ def _verifier_type(db: Session, type_id: int) -> TypeEquipement:
 
 def creer(db: Session, data: EquipementCreate, operateur: Operateur | None) -> EquipementOut:
     """Nouvel équipement, en stock. Identifiant et code-barre attribués s'ils ne sont pas fournis."""
-    _verifier_type(db, data.type_id)
+    if not _verifier_type(db, data.type_id).actif:
+        raise ErreurMetier("Ce type d'équipement est désactivé : choisissez un type actif.")
     identifiant = data.identifiant or references.prochain_identifiant(db, data.type_id)
     _verifier_unicite(db, identifiant, data.numero_serie, data.code_barre)
     if data.date_acquisition and data.date_acquisition > aujourd_hui_local():
         raise ErreurMetier("La date d'acquisition ne peut pas être dans le futur.")
+    _verifier_garantie(data.date_acquisition, data.fin_garantie)
     champs = data.model_dump(exclude={"identifiant", "code_barre"})
     e = Equipement(identifiant=identifiant, code_barre=data.code_barre, etat="en_stock", **champs)
     db.add(e)
@@ -180,9 +207,11 @@ def modifier(db: Session, equipement_id: int, data: EquipementUpdate, operateur:
     if "type_id" in champs:
         if champs["type_id"] is None:
             raise ErreurMetier("Le type est obligatoire.")
-        _verifier_type(db, champs["type_id"])
+        if not _verifier_type(db, champs["type_id"]).actif and champs["type_id"] != e.type_id:
+            raise ErreurMetier("Ce type d'équipement est désactivé : choisissez un type actif.")
     if champs.get("date_acquisition") and champs["date_acquisition"] > aujourd_hui_local():
         raise ErreurMetier("La date d'acquisition ne peut pas être dans le futur.")
+    _verifier_garantie(champs.get("date_acquisition", e.date_acquisition), champs.get("fin_garantie", e.fin_garantie))
     _verifier_unicite(db, champs.get("identifiant"), champs.get("numero_serie"), None, exclure=e.id)
     avant = {k: getattr(e, k) for k in champs if k in CHAMPS_SUIVIS}
     for cle, valeur in champs.items():
@@ -221,3 +250,44 @@ def supprimer(db: Session, equipement_id: int, operateur: Operateur | None) -> N
     db.delete(e)
     db.commit()
     pieces_jointes.supprimer_dossier(equipement_id)
+
+
+CHAMP_MASSE = {"emplacement": "emplacement", "service": "service", "type": "type_id"}
+
+
+def action_masse(db: Session, ids: list[int], action: str, valeur: object, operateur: Operateur | None) -> tuple[int, int]:
+    """Modification groupée en une seule transaction : tout ou rien, une entrée de journal par équipement."""
+    ids = list(dict.fromkeys(ids))
+    equipements = list(db.scalars(select(Equipement).where(Equipement.id.in_(ids))).unique())
+    if len(equipements) != len(ids):
+        raise Introuvable("Une partie des équipements sélectionnés n'existe plus : actualisez la liste.")
+    if action in ("emplacement", "service"):
+        valeur = (str(valeur).strip() or None) if valeur is not None else None
+        limite = 150 if action == "emplacement" else 100
+        if valeur and len(str(valeur)) > limite:
+            raise ErreurMetier(f"Valeur trop longue ({limite} caractères au plus).")
+    elif action == "type":
+        try:
+            valeur = int(valeur)  # type: ignore[arg-type]
+        except (TypeError, ValueError) as e:
+            raise ErreurMetier("Type d'équipement invalide.") from e
+        if not _verifier_type(db, valeur).actif:
+            raise ErreurMetier("Ce type d'équipement est désactivé : choisissez un type actif.")
+    else:
+        raise ErreurMetier("Action inconnue.")
+    champ = CHAMP_MASSE[action]
+    modifies = 0
+    try:
+        for e in equipements:
+            avant = getattr(e, champ)
+            if avant == valeur:
+                continue
+            setattr(e, champ, valeur)
+            modifies += 1
+            journaliser(db, operateur, "EQUIPEMENT_MASSE", "equipement", e.id,
+                        {"identifiant": e.identifiant, **differences({champ: avant}, {champ: valeur})})
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return modifies, len(equipements) - modifies

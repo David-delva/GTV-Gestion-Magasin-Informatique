@@ -7,9 +7,11 @@ from sqlalchemy.orm import Session
 from app.core.commun import paginer
 from app.core.errors import ErreurMetier, Introuvable
 from app.core.journal import Operateur
-from app.magasin.models import Emprunteur
+from app.magasin.models import Emprunteur, Mouvement
 from app.magasin.schemas import EmprunteurCreate, EmprunteurOut, EmprunteurUpdate
 from app.magasin.services.journal import differences, journaliser
+from app.magasin.services.mouvements import condition_en_cours
+from app.core.commun import appliquer_tri
 
 
 def vers_out(e: Emprunteur) -> EmprunteurOut:
@@ -27,11 +29,21 @@ def get(db: Session, emprunteur_id: int) -> EmprunteurOut:
     return vers_out(_get(db, emprunteur_id))
 
 
+COLONNES_TRI = {
+    "nom_complet": func.lower(Emprunteur.nom_complet),
+    "service": func.lower(Emprunteur.service),
+    "email": func.lower(Emprunteur.email),
+    "telephone": Emprunteur.telephone,
+    "actif": Emprunteur.actif,
+}
+
+
 def lister(
     db: Session,
     *,
     actif: bool | None = None,
     q: str | None = None,
+    tri: str | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[list[EmprunteurOut], int, int, int]:
@@ -48,7 +60,7 @@ def lister(
                 func.lower(Emprunteur.telephone).like(motif),
             )
         )
-    requete = requete.order_by(Emprunteur.nom_complet.asc(), Emprunteur.id.asc())
+    requete = appliquer_tri(requete.order_by(Emprunteur.nom_complet.asc(), Emprunteur.id.asc()), tri, COLONNES_TRI)
     items, total, page, page_size = paginer(db, requete, page, page_size)
     return [vers_out(e) for e in items], total, page, page_size
 
@@ -70,6 +82,14 @@ def modifier(db: Session, emprunteur_id: int, data: EmprunteurUpdate, operateur:
         raise ErreurMetier("Le nom complet est obligatoire.")
     if "actif" in champs and champs["actif"] is None:
         del champs["actif"]
+    if champs.get("actif") is False and e.actif:
+        en_cours = db.scalar(
+            select(func.count(Mouvement.id)).where(Mouvement.emprunteur_id == e.id, condition_en_cours())
+        ) or 0
+        if en_cours:
+            raise ErreurMetier(
+                f"Cet emprunteur a encore {en_cours} prêt(s) en cours : enregistrez d'abord leur retour."
+            )
     avant = {c: getattr(e, c) for c in champs}
     for cle, valeur in champs.items():
         setattr(e, cle, valeur)

@@ -1,18 +1,21 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AppWindow, FileSpreadsheet, MonitorDown, Pencil, Plus, Power, Search, X } from "lucide-react";
+import { AppWindow, MonitorDown, Pencil, Plus, Power, Search, X } from "lucide-react";
 import { logicielsApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { EnTeteTriable } from "@/components/TableauAvance";
 import { BadgeActif } from "@/components/Badges";
+import { BoutonsExport } from "@/components/BoutonsExport";
 import { Champ } from "@/components/Champ";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
-import { texteOuNull, useOptionsEquipements, useTelechargement } from "@/components/informatique/communs";
+import { texteOuNull, useOptionsEquipements } from "@/components/informatique/communs";
 import { Modal } from "@/components/Modal";
 import { Pagination } from "@/components/Pagination";
 import { SelectRecherche } from "@/components/SelectRecherche";
 import { useToast } from "@/components/Toast";
+import { useTri } from "@/lib/tri";
 import { formatDate, formatFCFA, LIBELLES_TYPE_LICENCE } from "@/lib/format";
 import { useDebounce } from "@/lib/useDebounce";
 import type { Logiciel, LogicielIn } from "@/types";
@@ -144,19 +147,21 @@ export function LogicielsPage() {
   const gestion = peut("informatique.gestion");
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [recherche, setRecherche] = useState("");
+  const [paramsUrl] = useSearchParams();
+  // Recherche reçue de la palette Ctrl+K (?q=)
+  const [recherche, setRecherche] = useState(() => paramsUrl.get("q") ?? "");
   const q = useDebounce(recherche, 300);
   const [aEcheance, setAEcheance] = useState(false);
   const [page, setPage] = useState(1);
+  const tri = useTri(useCallback(() => setPage(1), []));
   const [formulaire, setFormulaire] = useState<{ cible?: Logiciel; saisie: Saisie } | null>(null);
   const [installations, setInstallations] = useState<Logiciel | null>(null);
-  const { enCours, lancer } = useTelechargement();
 
   useEffect(() => setPage(1), [q, aEcheance]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["info-logiciels", q, aEcheance, page],
-    queryFn: () => logicielsApi.lister({ q, a_echeance: aEcheance || undefined, page, page_size: PAGE_SIZE }),
+    queryKey: ["info-logiciels", q, aEcheance, page, tri.valeur],
+    queryFn: () => logicielsApi.lister({ q, a_echeance: aEcheance || undefined, tri: tri.valeur, page, page_size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   });
 
@@ -190,9 +195,7 @@ export function LogicielsPage() {
         actions={
           <>
             {peut("informatique.exports") && (
-              <button type="button" className="btn-secondary" disabled={enCours !== null} onClick={() => lancer("/informatique/exports/logiciels.xlsx", {}, "logiciels.xlsx")}>
-                <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Excel
-              </button>
+              <BoutonsExport url="/informatique/exports/logiciels" nom="logiciels" titre="les logiciels" />
             )}
             {gestion && (
               <button type="button" className="btn-primary" onClick={() => setFormulaire({ saisie: versSaisie() })}>
@@ -203,7 +206,7 @@ export function LogicielsPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+      <div className="barre-filtres mb-4 flex flex-wrap items-center justify-end gap-3">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={aEcheance} onChange={(e) => setAEcheance(e.target.checked)} />
           Expirées ou à renouveler
@@ -227,11 +230,11 @@ export function LogicielsPage() {
               <table className="table-base">
                 <thead>
                   <tr>
-                    <th>Logiciel</th>
-                    <th>Licence</th>
-                    <th>Postes</th>
-                    <th>Expiration</th>
-                    <th>Coût</th>
+                    <EnTeteTriable champ="nom" tri={tri}>Logiciel</EnTeteTriable>
+                    <EnTeteTriable champ="type_licence" tri={tri}>Licence</EnTeteTriable>
+                    <EnTeteTriable champ="nb_licences" tri={tri}>Postes</EnTeteTriable>
+                    <EnTeteTriable champ="date_expiration" tri={tri}>Expiration</EnTeteTriable>
+                    <EnTeteTriable champ="cout" tri={tri}>Coût</EnTeteTriable>
                     <th>Statut</th>
                     <th />
                   </tr>

@@ -8,7 +8,9 @@ from sqlalchemy.orm import Session
 
 from app.bases.informatique import get_db_info as get_db
 from app.core.deps import CompteCourant, exiger
+from app.core.schemas import ActionMasseOut
 from app.informatique.schemas import (
+    ActionMasseEquipementIn,
     AffectationIn,
     AffectationOut,
     EquipementCreate,
@@ -42,15 +44,26 @@ def lister(
     agent_id: int | None = None,
     garantie_avant: date | None = None,
     inclure_reformes: bool = True,
+    tri: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> Page[EquipementOut]:
     items, total, page, page_size = svc.lister(
         db, q=q, etat=etat, type_id=type_id, service=service, agent_id=agent_id, garantie_avant=garantie_avant,
-        inclure_reformes=inclure_reformes, page=page, page_size=page_size,
+        inclure_reformes=inclure_reformes, tri=tri, page=page, page_size=page_size,
     )
     return Page[EquipementOut](items=items, total=total, page=page, page_size=page_size)
+
+
+@router.post("/actions-masse", response_model=ActionMasseOut)
+def actions_masse(
+    data: ActionMasseEquipementIn,
+    db: Session = Depends(get_db),
+    operateur: CompteCourant = Depends(exiger("informatique.gestion")),
+) -> ActionMasseOut:
+    modifies, inchanges = svc.action_masse(db, data.ids, data.action, data.valeur, operateur)
+    return ActionMasseOut(modifies=modifies, inchanges=inchanges)
 
 
 @router.get("/par-code/{code}", response_model=EquipementOut, dependencies=LECTURE)

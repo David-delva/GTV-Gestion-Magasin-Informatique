@@ -90,12 +90,14 @@ class IndicateursInformatique(BaseModel):
     total: int
     en_service: int
     en_stock: int
+    en_pret: int = 0
     en_maintenance: int
     interventions_ouvertes: int
     interventions_urgentes: int
     garanties_a_echeance: int
     a_renouveler: int
     licences_a_echeance: int
+    licences_depassees: int = 0
     prets_en_retard: int
 
 

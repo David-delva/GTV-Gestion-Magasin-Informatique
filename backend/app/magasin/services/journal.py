@@ -24,12 +24,18 @@ LIBELLES_ACTIONS: dict[str, str] = {
     "CATEGORIE_SUPPRIMEE": "Catégorie supprimée",
     "SORTIE": "Sortie de matériel",
     "RETOUR": "Retour de matériel",
+    "RESERVATION_CREEE": "Réservation créée",
+    "RESERVATION_MODIFIEE": "Réservation modifiée",
+    "RESERVATION_ANNULEE": "Réservation annulée",
+    "RESERVATION_HONOREE": "Réservation honorée (sortie)",
+    "MATERIEL_MASSE": "Modification groupée de matériel",
     "EMPRUNTEUR_CREE": "Emprunteur créé",
     "EMPRUNTEUR_MODIFIE": "Emprunteur modifié",
     "INVENTAIRE_DEBUT": "Inventaire démarré",
     "INVENTAIRE_CLOTURE": "Inventaire clôturé",
     "INVENTAIRE_ANNULATION": "Pointage d'inventaire annulé",
     "IMPORT_GTVSTOCK": "Import GTV Stock 1.1.0",
+    "EXPORT_ARCHIVE": "Export complet (archive ZIP)",
 }
 
 

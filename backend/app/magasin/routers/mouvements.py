@@ -38,6 +38,7 @@ def lister(
     en_retard: bool | None = None,
     date_debut: date | None = None,
     date_fin: date | None = None,
+    tri: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=500),
     db: Session = Depends(get_db),
@@ -50,6 +51,7 @@ def lister(
         en_retard=en_retard,
         date_debut=date_debut,
         date_fin=date_fin,
+        tri=tri,
         page=page,
         page_size=page_size,
     )

@@ -5,7 +5,16 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import CompteCourant, exiger
 from app.bases.magasin import get_db_magasin as get_db
-from app.magasin.schemas import MaterielCreate, MaterielDetail, MaterielOut, MaterielUpdate, Page, ReferenceOut
+from app.core.schemas import ActionMasseOut
+from app.magasin.schemas import (
+    ActionMasseMaterielIn,
+    MaterielCreate,
+    MaterielDetail,
+    MaterielOut,
+    MaterielUpdate,
+    Page,
+    ReferenceOut,
+)
 from app.magasin.services import materiels as svc
 
 router = APIRouter(prefix="/materiels", tags=["magasin : matériels"])
@@ -18,12 +27,13 @@ def lister(
     q: str | None = None,
     categorie_id: int | None = None,
     etat: EtatFiltre | None = None,
+    tri: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> Page[MaterielOut]:
     items, total, page, page_size = svc.lister(
-        db, q=q, categorie_id=categorie_id, etat=etat, page=page, page_size=page_size
+        db, q=q, categorie_id=categorie_id, etat=etat, tri=tri, page=page, page_size=page_size
     )
     return Page[MaterielOut](items=items, total=total, page=page, page_size=page_size)
 
@@ -50,6 +60,16 @@ def par_code(code_barre: str, db: Session = Depends(get_db)) -> MaterielOut:
 @router.get("/{materiel_id}", response_model=MaterielDetail, dependencies=[Depends(exiger("magasin.lecture"))])
 def detail(materiel_id: int, db: Session = Depends(get_db)) -> MaterielDetail:
     return svc.detail(db, materiel_id)
+
+
+@router.post("/actions-masse", response_model=ActionMasseOut)
+def actions_masse(
+    data: ActionMasseMaterielIn,
+    db: Session = Depends(get_db),
+    operateur: CompteCourant = Depends(exiger("magasin.gestion")),
+) -> ActionMasseOut:
+    modifies, inchanges = svc.action_masse(db, data.ids, data.action, data.valeur, operateur)
+    return ActionMasseOut(modifies=modifies, inchanges=inchanges)
 
 
 @router.post("", response_model=MaterielOut, status_code=201)

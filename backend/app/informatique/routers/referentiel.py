@@ -1,11 +1,16 @@
 """Types d'équipement et agents."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+import re
+
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.bases.informatique import get_db_info as get_db
 from app.core.deps import CompteCourant, exiger
+from app.core.pdf import MIME_PDF
+from app.core.pdf import horodatage as horodatage_pdf
+from app.informatique.routers.commun import piece
 from app.informatique.schemas import (
     AgentIn,
     AgentOut,
@@ -16,6 +21,7 @@ from app.informatique.schemas import (
     TypeEquipementUpdate,
 )
 from app.informatique.services import agents as svc_agents
+from app.informatique.services import fiches_agents as svc_fiches
 from app.informatique.services import types_equipement as svc_types
 
 router = APIRouter(tags=["informatique : référentiel"])
@@ -41,12 +47,32 @@ def modifier_type(type_id: int, data: TypeEquipementUpdate, db: Session = Depend
 
 @router.get("/agents", response_model=Page[AgentOut], dependencies=LECTURE)
 def lister_agents(
-    q: str | None = None, service: str | None = None, actif: bool | None = None,
+    q: str | None = None, service: str | None = None, actif: bool | None = None, tri: str | None = None,
     page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
 ) -> Page[AgentOut]:
-    items, total, page, page_size = svc_agents.lister(db, q=q, service=service, actif=actif, page=page,
+    items, total, page, page_size = svc_agents.lister(db, q=q, service=service, actif=actif, tri=tri, page=page,
                                                       page_size=page_size)
     return Page[AgentOut](items=items, total=total, page=page, page_size=page_size)
+
+
+# ---------- Fiches individuelles d'affectation (PDF à signer) ----------
+# Déclarée avant /agents/{agent_id} : sinon « fiches.pdf » serait lu comme un identifiant.
+@router.get("/agents/fiches.pdf")
+def fiches_agents(service: str | None = None, tous: bool = False,
+                  compte: CompteCourant = Depends(exiger("informatique.exports")),
+                  db: Session = Depends(get_db)) -> Response:
+    """Une fiche par agent (une page chacun) : par défaut ceux qui détiennent du matériel."""
+    contenu = svc_fiches.fiches(db, service=service, tous=tous, auteur=compte.nom_complet)
+    return piece(contenu, MIME_PDF, f"fiches_affectation_{horodatage_pdf()}.pdf")
+
+
+@router.get("/agents/{agent_id}/fiche.pdf")
+def fiche_agent(agent_id: int, compte: CompteCourant = Depends(exiger("informatique.exports")),
+                db: Session = Depends(get_db)) -> Response:
+    """Fiche individuelle d'affectation d'un agent : matériel détenu, historique, engagement, signatures."""
+    nom = re.sub(r"[^\w-]+", "_", svc_agents.get(db, agent_id).nom_complet).strip("_") or str(agent_id)
+    contenu = svc_fiches.fiche(db, agent_id, auteur=compte.nom_complet)
+    return piece(contenu, MIME_PDF, f"fiche_affectation_{nom}_{horodatage_pdf()}.pdf")
 
 
 @router.get("/agents/{agent_id}", response_model=AgentOut, dependencies=LECTURE)

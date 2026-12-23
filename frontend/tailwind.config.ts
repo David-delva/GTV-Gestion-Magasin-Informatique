@@ -10,6 +10,12 @@ export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      screens: {
+        // Grand écran de bureau (1920 px) : indicateurs sur une seule rangée
+        large: "1600px",
+        // Tableaux de bord ajustés à la fenêtre (sans défilement de page) quand l'écran le permet
+        tb: { raw: "(min-width: 1280px) and (min-height: 700px)" },
+      },
       colors: {
         // Bleu GTV (logo) : les classes brand-* existantes suivent la charte
         brand: teinte("bleu", ECHELLE),

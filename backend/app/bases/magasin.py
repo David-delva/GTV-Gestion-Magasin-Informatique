@@ -23,7 +23,8 @@ MAGASIN = BaseDonnees(
     libelle="Base Magasin",
     metadata=BaseMagasin.metadata,
     module_modeles="app.magasin.models",
-    version=1,
+    # v2 (GTV Gestion 2.0.0) : réservations. Les nouvelles tables sont créées par create_all.
+    version=2,
     apres_init=_apres_init,
 )
 

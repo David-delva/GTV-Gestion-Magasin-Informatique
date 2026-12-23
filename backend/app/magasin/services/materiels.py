@@ -14,6 +14,7 @@ from app.magasin.services import references as refs
 from app.magasin.services import mouvements as svc_mouvements
 from app.core.commun import paginer
 from app.magasin.services.journal import differences, journaliser
+from app.core.commun import appliquer_tri
 
 
 def vers_out(m: Materiel) -> MaterielOut:
@@ -61,10 +62,13 @@ def _verifier_categorie(db: Session, categorie_id: int | None) -> None:
 
 
 def requete_filtree(
-    *, q: str | None = None, categorie_id: int | None = None, etat: str | None = None
+    *, q: str | None = None, categorie_id: int | None = None, etat: str | None = None,
+    ids: list[int] | None = None,
 ) -> Select[tuple[Materiel]]:
     """Requête des listes (écran et export Excel) : mêmes filtres, même tri."""
     requete = select(Materiel)
+    if ids:
+        requete = requete.where(Materiel.id.in_(ids))
     if q and q.strip():
         motif = f"%{q.strip().lower()}%"
         requete = requete.where(
@@ -90,16 +94,30 @@ def requete_filtree(
     return requete.order_by(Materiel.reference.asc(), Materiel.id.asc())
 
 
+COLONNES_TRI = {
+    "reference": Materiel.reference,
+    "designation": func.lower(Materiel.designation),
+    "categorie": select(func.lower(Categorie.nom)).where(Categorie.id == Materiel.categorie_id).scalar_subquery(),
+    "etat": Materiel.etat,
+    "emplacement": func.lower(Materiel.emplacement),
+    "marque": func.lower(Materiel.marque),
+    "date_achat": Materiel.date_achat,
+    "valeur_achat": Materiel.valeur_achat,
+    "created_at": Materiel.created_at,
+}
+
+
 def lister(
     db: Session,
     *,
     q: str | None = None,
     categorie_id: int | None = None,
     etat: str | None = None,
+    tri: str | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[list[MaterielOut], int, int, int]:
-    requete = requete_filtree(q=q, categorie_id=categorie_id, etat=etat)
+    requete = appliquer_tri(requete_filtree(q=q, categorie_id=categorie_id, etat=etat), tri, COLONNES_TRI)
     items, total, page, page_size = paginer(db, requete, page, page_size)
     return [vers_out(m) for m in items], total, page, page_size
 
@@ -219,3 +237,53 @@ def supprimer(db: Session, materiel_id: int, operateur: Operateur | None = None)
     db.delete(m)
     db.commit()
     svc_images.supprimer_toutes(materiel_id)
+
+
+ETATS_MASSE = ("disponible", "en_reparation", "hors_service")
+CHAMP_MASSE = {"etat": "etat", "emplacement": "emplacement", "categorie": "categorie_id"}
+
+
+def action_masse(db: Session, ids: list[int], action: str, valeur: object, operateur: Operateur | None) -> tuple[int, int]:
+    """Modification groupée en une seule transaction : tout ou rien, une entrée de journal par matériel."""
+    ids = list(dict.fromkeys(ids))
+    materiels = list(db.scalars(select(Materiel).where(Materiel.id.in_(ids))).unique())
+    if len(materiels) != len(ids):
+        raise Introuvable("Une partie du matériel sélectionné n'existe plus : actualisez la liste.")
+    if action == "etat":
+        if valeur not in ETATS_MASSE:
+            raise ErreurMetier("État invalide : disponible, en réparation ou hors service.")
+        en_pret = [m.reference for m in materiels if m.etat == "en_pret" and valeur != "en_pret"]
+        if en_pret:
+            raise ErreurMetier("Modification impossible : matériel en prêt (son état changera au retour) : "
+                               + ", ".join(sorted(en_pret)[:10]) + ("…" if len(en_pret) > 10 else "") + ".")
+    elif action == "emplacement":
+        valeur = (str(valeur).strip() or None) if valeur is not None else None
+        if valeur and len(str(valeur)) > 150:
+            raise ErreurMetier("Emplacement trop long (150 caractères au plus).")
+    elif action == "categorie":
+        if valeur in ("", None):
+            valeur = None
+        else:
+            try:
+                valeur = int(valeur)  # type: ignore[arg-type]
+            except (TypeError, ValueError) as e:
+                raise ErreurMetier("Catégorie invalide.") from e
+        _verifier_categorie(db, valeur)  # type: ignore[arg-type]
+    else:
+        raise ErreurMetier("Action inconnue.")
+    champ = CHAMP_MASSE[action]
+    modifies = 0
+    try:
+        for m in materiels:
+            avant = getattr(m, champ)
+            if avant == valeur:
+                continue
+            setattr(m, champ, valeur)
+            modifies += 1
+            journaliser(db, operateur, "MATERIEL_MASSE", "materiel", m.id,
+                        {"reference": m.reference, **differences({champ: avant}, {champ: valeur})})
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return modifies, len(materiels) - modifies

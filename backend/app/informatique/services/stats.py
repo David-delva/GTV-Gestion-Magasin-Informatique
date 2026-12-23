@@ -126,7 +126,7 @@ def rapport(db: Session, date_debut: date | None, date_fin: date | None) -> Rapp
         date_debut=date_debut, date_fin=date_fin,
         nb_interventions=len(liste), nb_interventions_terminees=len(terminees),
         duree_moyenne_heures=round(sum(durees) / len(durees), 1) if durees else None,
-        cout_total=sum(i.cout or 0 for i in liste),
+        cout_total=sum(i.cout or 0 for i in liste if i.statut != "annulee"),
         pannes_par_type=[CompteLibelle(cle=k, libelle=LIBELLES_TYPE_INTERVENTION.get(k, k), nombre=v)
                          for k, v in sorted(par_type.items(), key=lambda x: -x[1])],
         equipements_plus_en_panne=[CompteLibelle(cle=k, libelle=k, nombre=v)

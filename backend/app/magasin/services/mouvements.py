@@ -13,6 +13,7 @@ from app.magasin.models import Emprunteur, Materiel, Mouvement
 from app.magasin.schemas import MouvementOut, RetourIn, SortieIn
 from app.core.commun import debut_jour_utc, fin_jour_utc, fuseau_local, paginer
 from app.magasin.services.journal import journaliser
+from app.core.commun import appliquer_tri
 
 TOLERANCE_FUTUR = timedelta(minutes=1)
 ANTERIORITE_MAX = timedelta(days=90)
@@ -116,6 +117,11 @@ def enregistrer_sortie(db: Session, data: SortieIn, operateur: Operateur) -> Mou
                 f"({dernier_retour.replace(tzinfo=timezone.utc).astimezone(fuseau_local()):%d/%m/%Y %H:%M})."
             )
 
+    # Matériel réservé par un autre emprunteur sur la période du prêt : refusé
+    from app.magasin.services.reservations import garde_sortie
+
+    garde_sortie(db, materiel, data.emprunteur_id, date_sortie, date_prevue)
+
     try:
         # R1 : garde atomique (pas de SELECT FOR UPDATE en SQLite)
         resultat = db.execute(
@@ -176,11 +182,15 @@ def enregistrer_retour(
 
     maintenant = utcnow()
     nouvel_etat = "disponible" if data.etat_retour == "bon" else "en_reparation"
+    # La remarque de retour complète celle de la sortie (elle ne l'efface pas).
+    remarque = mouvement.remarque
+    if data.remarque:
+        remarque = f"{remarque}\nRetour : {data.remarque}" if remarque else f"Retour : {data.remarque}"
     try:
         resultat = db.execute(
             update(Mouvement)
             .where(Mouvement.id == mouvement_id, Mouvement.date_retour_effective.is_(None))
-            .values(date_retour_effective=maintenant, etat_retour=data.etat_retour, remarque=data.remarque)
+            .values(date_retour_effective=maintenant, etat_retour=data.etat_retour, remarque=remarque)
             .execution_options(synchronize_session=False)
         )
         if resultat.rowcount != 1:  # type: ignore[attr-defined]
@@ -259,6 +269,18 @@ def requete_filtree(
     return requete.order_by(Mouvement.date_mouvement.desc(), Mouvement.id.desc())
 
 
+COLONNES_TRI = {
+    "id": Mouvement.id,
+    "date_mouvement": Mouvement.date_mouvement,
+    "materiel": select(Materiel.reference).where(Materiel.id == Mouvement.materiel_id).scalar_subquery(),
+    "emprunteur": select(func.lower(Emprunteur.nom_complet))
+    .where(Emprunteur.id == Mouvement.emprunteur_id).scalar_subquery(),
+    "motif": func.lower(Mouvement.motif),
+    "date_retour_prevue": Mouvement.date_retour_prevue,
+    "date_retour_effective": Mouvement.date_retour_effective,
+}
+
+
 def lister(
     db: Session,
     *,
@@ -268,6 +290,7 @@ def lister(
     en_retard: bool | None = None,
     date_debut: date | None = None,
     date_fin: date | None = None,
+    tri: str | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[list[MouvementOut], int, int, int]:
@@ -281,6 +304,7 @@ def lister(
         date_fin=date_fin,
         maintenant=maintenant,
     )
+    requete = appliquer_tri(requete, tri, COLONNES_TRI)
     items, total, page, page_size = paginer(db, requete, page, page_size)
     return [vers_out(m, maintenant) for m in items], total, page, page_size
 

@@ -20,6 +20,7 @@ from app.bases import utcnow
 from app.magasin.services import inventaires as svc_inventaires
 from app.magasin.services import materiels as svc_materiels
 from app.magasin.services import mouvements as svc_mouvements
+from app.magasin.services import reservations as svc_reservations
 from app.magasin.services import stats as svc_stats
 from app.core.commun import fuseau_local
 
@@ -116,9 +117,10 @@ def horodatage() -> str:
 
 # ---------- Matériel ----------
 def xlsx_materiels(
-    db: Session, *, q: str | None = None, categorie_id: int | None = None, etat: str | None = None
+    db: Session, *, q: str | None = None, categorie_id: int | None = None, etat: str | None = None,
+    ids: list[int] | None = None,
 ) -> bytes:
-    requete = svc_materiels.requete_filtree(q=q, categorie_id=categorie_id, etat=etat)
+    requete = svc_materiels.requete_filtree(q=q, categorie_id=categorie_id, etat=etat, ids=ids)
     materiels = list(db.scalars(requete).unique())
     wb = Workbook()
     ws = wb.active
@@ -191,6 +193,40 @@ def xlsx_mouvements(db: Session, **filtres: Any) -> bytes:
     assert ws is not None
     ws.title = "Mouvements"
     _feuille(ws, f"Mouvements de matériel ({len(mouvements)})", ENTETES_MOUVEMENTS, _lignes_mouvements(mouvements))
+    return _octets(wb)
+
+
+
+LIBELLES_STATUT_RESERVATION = {
+    "confirmee": "Confirmée", "honoree": "Honorée", "annulee": "Annulée", "non_honoree": "Non honorée",
+}
+
+
+def xlsx_reservations(db: Session, ids: list[int] | None = None, **filtres: Any) -> bytes:
+    """Une ligne par matériel réservé (filtrable dans Excel par réservation, emprunteur ou matériel)."""
+    requete = svc_reservations.requete_filtree(**filtres)
+    if ids:
+        requete = requete.where(svc_reservations.Reservation.id.in_(ids))
+    liste = list(db.scalars(requete).unique())
+    maintenant = utcnow()
+    lignes = []
+    for r in liste:
+        statut = LIBELLES_STATUT_RESERVATION.get(svc_reservations.statut_calcule(r, maintenant), r.statut)
+        for ligne in r.lignes:
+            lignes.append([
+                r.numero, _local(r.date_debut), _local(r.date_fin), r.emprunteur.nom_complet,
+                r.emprunteur.service or "", r.motif, ligne.materiel.reference, ligne.materiel.designation,
+                "Oui" if ligne.mouvement_id else "Non", ligne.mouvement_id or "", statut, r.cree_par or "",
+                _local(r.created_at), r.remarque or "",
+            ])
+    wb = Workbook()
+    ws = wb.active
+    assert ws is not None
+    ws.title = "Réservations"
+    _feuille(ws, f"Réservations de matériel ({len(liste)})", [
+        "N° réservation", "Début", "Fin", "Emprunteur", "Service", "Motif", "Référence", "Désignation", "Sorti",
+        "N° bon", "Statut", "Créée par", "Créée le", "Remarque",
+    ], lignes)
     return _octets(wb)
 
 

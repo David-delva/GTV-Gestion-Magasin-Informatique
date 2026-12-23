@@ -49,18 +49,21 @@ export function EnTetePage({
   titre,
   sousTitre,
   actions,
+  compact = false,
 }: {
   titre: string;
   sousTitre?: ReactNode;
   actions?: ReactNode;
+  /** Sans marge basse : l'écran (tableau de bord) gère l'espacement lui-même. */
+  compact?: boolean;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-[1.75rem] font-bold leading-tight">{titre}</h1>
+    <div className={`${compact ? "" : "mb-6"} flex shrink-0 flex-wrap items-end justify-between gap-4`}>
+      <div className="min-w-0">
+        <h1 className="break-words text-2xl font-bold leading-tight sm:text-[1.75rem]">{titre}</h1>
         {sousTitre && <div className="mt-1 text-sm text-slate-500">{sousTitre}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

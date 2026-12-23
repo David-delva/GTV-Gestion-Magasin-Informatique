@@ -47,6 +47,7 @@ export const typesApi = {
 
 export interface FiltresAgents {
   q?: string;
+  tri?: string;
   service?: string;
   actif?: boolean;
   page?: number;
@@ -63,6 +64,7 @@ export const agentsApi = {
 
 export interface FiltresEquipements {
   q?: string;
+  tri?: string;
   etat?: EtatEquipement | "";
   type_id?: number | null;
   service?: string;
@@ -79,6 +81,9 @@ export const equipementsApi = {
   parCode: async (code: string) =>
     (await api.get<Equipement>(`${BASE}/equipements/par-code/${encodeURIComponent(code.trim())}`)).data,
   creer: async (data: EquipementCreate) => (await api.post<Equipement>(`${BASE}/equipements`, data)).data,
+  actionsMasse: async (ids: number[], action: "emplacement" | "service" | "type", valeur: string | number | null) =>
+    (await api.post<{ modifies: number; inchanges: number }>(`${BASE}/equipements/actions-masse`, { ids, action, valeur }))
+      .data,
   modifier: async (id: number, data: EquipementUpdate) =>
     (await api.put<Equipement>(`${BASE}/equipements/${id}`, data)).data,
   supprimer: async (id: number) => {
@@ -103,6 +108,7 @@ export const equipementsApi = {
 
 export const affectationsApi = {
   lister: async (f: {
+    tri?: string;
     agent_id?: number | null;
     service?: string;
     en_cours?: boolean;
@@ -119,6 +125,7 @@ export const mouvementsInfoApi = {
 };
 
 export interface FiltresInterventions {
+  tri?: string;
   statut?: StatutIntervention | "";
   ouvertes?: boolean;
   equipement_id?: number | null;
@@ -145,7 +152,7 @@ export const interventionsApi = {
 };
 
 export const logicielsApi = {
-  lister: async (f: { q?: string; actif?: boolean; a_echeance?: boolean; page?: number; page_size?: number }) =>
+  lister: async (f: { q?: string; actif?: boolean; a_echeance?: boolean; tri?: string; page?: number; page_size?: number }) =>
     (await api.get<Page<Logiciel>>(`${BASE}/logiciels`, { params: nettoyer({ ...f }) })).data,
   creer: async (data: LogicielIn) => (await api.post<Logiciel>(`${BASE}/logiciels`, data)).data,
   modifier: async (id: number, data: LogicielUpdate) =>

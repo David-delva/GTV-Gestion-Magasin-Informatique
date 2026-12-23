@@ -471,3 +471,12 @@ class JournalOut(BaseModel):
 class ActionJournal(BaseModel):
     code: str
     libelle: str
+
+
+# ---------- Actions en masse ----------
+class ActionMasseEquipementIn(BaseModel):
+    """L'état et le détenteur ne changent que par les actions métier (affecter, retour, réformer…)."""
+
+    ids: list[int] = Field(min_length=1, max_length=500)
+    action: Literal["emplacement", "service", "type"]
+    valeur: str | int | None = None

@@ -10,6 +10,7 @@ from app.core.journal import Operateur, differences
 from app.informatique.models import Agent, Equipement
 from app.informatique.schemas import AgentIn, AgentOut, AgentUpdate
 from app.informatique.services.journal import journaliser
+from app.core.commun import appliquer_tri
 
 
 def vers_out(db: Session, a: Agent) -> AgentOut:
@@ -27,9 +28,18 @@ def get(db: Session, agent_id: int) -> Agent:
     return a
 
 
+COLONNES_TRI = {
+    "nom_complet": func.lower(Agent.nom_complet),
+    "matricule": Agent.matricule,
+    "service": func.lower(Agent.service),
+    "fonction": func.lower(Agent.fonction),
+    "actif": Agent.actif,
+}
+
+
 def lister(
     db: Session, *, q: str | None = None, service: str | None = None, actif: bool | None = None,
-    page: int = 1, page_size: int = 50,
+    tri: str | None = None, page: int = 1, page_size: int = 50,
 ) -> tuple[list[AgentOut], int, int, int]:
     requete = select(Agent)
     if actif is not None:
@@ -42,7 +52,8 @@ def lister(
             func.lower(Agent.nom_complet).like(motif), func.lower(Agent.matricule).like(motif),
             func.lower(Agent.service).like(motif), func.lower(Agent.fonction).like(motif),
         ))
-    items, total, page, page_size = paginer(db, requete.order_by(Agent.nom_complet, Agent.id), page, page_size)
+    items, total, page, page_size = paginer(
+        db, appliquer_tri(requete.order_by(Agent.nom_complet, Agent.id), tri, COLONNES_TRI), page, page_size)
     return [vers_out(db, a) for a in items], total, page, page_size
 
 

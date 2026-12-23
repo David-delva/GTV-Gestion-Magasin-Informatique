@@ -4,11 +4,13 @@ import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveCo
 import { BarChart3, FileSpreadsheet, FileText, Printer } from "lucide-react";
 import { statsApi } from "@/api/endpoints";
 import { messageErreur } from "@/api/client";
+import { BoutonToutExporter } from "@/components/BoutonsExport";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
 import { useToast } from "@/components/Toast";
 import { PAGE_A4, ZoneImpression } from "@/components/ZoneImpression";
 import { aujourdhui, dureeLisible, formatDate, formatDateHeure } from "@/lib/format";
 import { telecharger } from "@/lib/telecharger";
+import { useAuth } from "@/auth/AuthContext";
 import type { Rapport } from "@/types";
 
 // Série de couleurs des graphiques : bleus de la charte GTV d'abord, puis teintes distinctes
@@ -109,6 +111,7 @@ function RapportImprimable({ data }: { data: Rapport }) {
 }
 
 export function RapportsPage() {
+  const peutExporter = useAuth().peut("magasin.exports");
   const [debut, setDebut] = useState(aujourdhui(-29));
   const [fin, setFin] = useState(aujourdhui());
 
@@ -125,7 +128,7 @@ export function RapportsPage() {
     setExportEnCours(url);
     try {
       const nom = await telecharger(url, params, defaut);
-      toast.succes(`Fichier « ${nom} » prêt.`);
+      toast.succes("Téléchargement terminé.", { detail: nom });
     } catch (e) {
       toast.erreur(messageErreur(e));
     } finally {
@@ -146,41 +149,48 @@ export function RapportsPage() {
         sousTitre={data ? `Période du ${formatDate(data.date_debut)} au ${formatDate(data.date_fin)}` : undefined}
         actions={
           <>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => exporter("/magasin/exports/rapport.xlsx", periode, "rapport.xlsx")}
-              disabled={exportEnCours !== null || !data}
-            >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Excel
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => exporter("/magasin/exports/rapport.pdf", periode, "rapport_magasin.pdf")}
-              disabled={exportEnCours !== null || !data}
-              title="Rapport de la période au format PDF"
-            >
-              <FileText className="h-4 w-4 text-direct-600" /> Rapport PDF
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => exporter("/magasin/exports/etat-stock.pdf", {}, "etat_stock.pdf")}
-              disabled={exportEnCours !== null}
-              title="État complet du stock à ce jour, au format PDF"
-            >
-              <FileText className="h-4 w-4 text-brand-600" /> État du stock PDF
-            </button>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => window.print()}
-              disabled={!data}
-              title="Imprimer, ou enregistrer en PDF avec « Microsoft Print to PDF »"
-            >
-              <Printer className="h-4 w-4" /> Imprimer
-            </button>
+            {peutExporter && (
+              <>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => exporter("/magasin/exports/rapport.xlsx", periode, "rapport.xlsx")}
+                  disabled={exportEnCours !== null || !data}
+                >
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" /> Excel
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => exporter("/magasin/exports/rapport.pdf", periode, "rapport_magasin.pdf")}
+                  disabled={exportEnCours !== null || !data}
+                  title="Rapport de la période au format PDF"
+                >
+                  <FileText className="h-4 w-4 text-direct-600" /> Rapport PDF
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => exporter("/magasin/exports/etat-stock.pdf", {}, "etat_stock.pdf")}
+                  disabled={exportEnCours !== null}
+                  title="État complet du stock à ce jour, au format PDF"
+                >
+                  <FileText className="h-4 w-4 text-brand-600" /> État du stock PDF
+                </button>
+                <BoutonToutExporter url="/magasin/exports/archive.zip" params={periode} nom="export_magasin.zip" />
+              </>
+            )}
+            {peutExporter && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => window.print()}
+                disabled={!data}
+                title="Imprimer, ou enregistrer en PDF avec « Microsoft Print to PDF »"
+              >
+                <Printer className="h-4 w-4" /> Imprimer
+              </button>
+            )}
           </>
         }
       />
@@ -190,7 +200,7 @@ export function RapportsPage() {
         </ZoneImpression>
       )}
 
-      <div className="card flex flex-wrap items-end gap-3 p-4">
+      <div className="barre-filtres card flex flex-wrap items-end gap-3 p-4">
         <div>
           <label className="label">Du</label>
           <input type="date" className="input w-44" value={debut} max={fin} onChange={(e) => setDebut(e.target.value)} />

@@ -53,7 +53,7 @@ export function useTelechargement() {
     setEnCours(url);
     try {
       const nom = await telecharger(url, params, defaut);
-      toast.succes(`Fichier « ${nom} » prêt.`);
+      toast.succes("Téléchargement terminé.", { detail: nom });
     } catch (e) {
       toast.erreur(messageErreur(e));
     } finally {
