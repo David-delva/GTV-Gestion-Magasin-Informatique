@@ -125,6 +125,10 @@
     --toast-entree: 200ms cubic-bezier(0.16, 1, 0.3, 1);
     --toast-sortie: 140ms ease-in;
     --panneau-notif-largeur: 25rem;
+
+    /* Tableaux de données */
+    --tableau-entete-hauteur: 2.25rem;
+    --tableau-ligne-hauteur: 2.375rem;
   }
 
   html,
@@ -230,25 +234,63 @@
     box-shadow: var(--carte-ombre);
   }
 
-  /* ---- Tableaux ---- */
+  /* ---- Tableaux de données ----
+   * Denses (ligne ≈ 38 px) mais lisibles : en-tête discret en petites capitales, filets fins,
+   * chiffres à chasse fixe, survol et focus clavier visibles. Les cellules ne passent pas à la ligne
+   * (« nowrap ») : une colonne trop longue se tronque avec « truncate » + title, jamais le tableau entier.
+   */
   .table-base {
-    @apply min-w-full text-sm;
+    @apply min-w-full border-separate border-spacing-0 text-sm;
+    font-variant-numeric: tabular-nums;
   }
   .table-base thead th {
-    @apply px-4 py-2.5 text-left text-[13px] font-semibold uppercase text-slate-500;
+    @apply whitespace-nowrap px-3 text-left align-middle text-[0.72rem] font-semibold uppercase text-slate-500 first:pl-4 last:pr-4;
+    height: var(--tableau-entete-hauteur);
     font-family: var(--police-titre);
-    letter-spacing: 0.06em;
+    letter-spacing: 0.07em;
     background: rgb(var(--couleur-surface-creuse));
-    border-bottom: 2px solid rgb(var(--couleur-bordure));
+    border-bottom: 1px solid rgb(var(--couleur-bordure));
   }
   .table-base tbody td {
-    @apply whitespace-nowrap px-4 py-2.5 text-slate-700;
+    @apply whitespace-nowrap px-3 py-2 align-middle text-slate-700 first:pl-4 last:pr-4;
+    height: var(--tableau-ligne-hauteur);
+    border-bottom: 1px solid rgb(var(--couleur-bordure) / 0.6);
+  }
+  .table-base tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  /* Première colonne = identifiant de la ligne : légèrement appuyée */
+  .table-base tbody td:first-child {
+    @apply font-medium text-slate-800;
   }
   .table-base tbody tr {
-    @apply border-t border-slate-100;
+    transition: background-color 120ms ease-out;
   }
-  .table-base tbody tr:hover {
-    background: rgb(var(--couleur-primaire-doux) / 0.6);
+  .table-base tbody tr:hover,
+  .table-base tbody tr:focus-within {
+    background: rgb(var(--couleur-primaire-doux) / 0.7);
+  }
+  /* Ligne cliquable ou repérée au clavier : liseré bleu à gauche */
+  .table-base tbody tr:focus-within td:first-child {
+    box-shadow: inset 3px 0 0 rgb(var(--couleur-primaire));
+  }
+  /* Sous-ligne grise (service, n° de série…) sous la valeur principale */
+  .table-base tbody td .text-xs {
+    @apply font-normal;
+  }
+  /* Les boutons d'action restent discrets tant que la ligne n'est pas survolée */
+  .table-base tbody td .btn-ghost {
+    @apply text-slate-400;
+  }
+  .table-base tbody tr:hover .btn-ghost,
+  .table-base tbody .btn-ghost:focus-visible {
+    @apply text-slate-700;
+  }
+  .table-base tbody tr:hover .btn-ghost.text-red-600 {
+    color: theme("colors.red.600");
+  }
+  .table-base tbody tr:hover .btn-ghost.text-emerald-600 {
+    color: theme("colors.emerald.600");
   }
 
   /* ---- Éléments d'identité ---- */

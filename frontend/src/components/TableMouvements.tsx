@@ -25,8 +25,7 @@ export function TableMouvements({ mouvements, afficherMateriel = true, peutRetou
             {afficherMateriel && <th>Matériel</th>}
             <th>Emprunteur</th>
             {!compact && <th>Motif</th>}
-            {!compact && <th>Retour prévu</th>}
-            {!compact && <th>Retour effectif</th>}
+            {!compact && <th>Retour</th>}
             <th>Statut</th>
             {colonneActions && <th />}
           </tr>
@@ -57,19 +56,30 @@ export function TableMouvements({ mouvements, afficherMateriel = true, peutRetou
                 {m.emprunteur_service && <div className="text-xs text-slate-400">{m.emprunteur_service}</div>}
               </td>
               {!compact && (
-                <td className="max-w-[220px] truncate" title={m.motif ?? undefined}>
+                <td className="w-full min-w-[8rem] max-w-0 truncate" title={m.motif ?? undefined}>
                   {m.motif ?? "—"}
                 </td>
               )}
               {!compact && (
-                <td className={m.en_retard ? "font-semibold text-red-600" : undefined}>
-                  {formatDateHeure(m.date_retour_prevue)}
-                </td>
-              )}
-              {!compact && (
+                // Rendu : date effective (+ état) ; sinon date prévue, en rouge si dépassée
                 <td>
-                  {formatDateHeure(m.date_retour_effective)}
-                  {m.etat_retour && <div className="text-xs text-slate-400">{libelleEtatRetour(m.etat_retour)}</div>}
+                  {m.date_retour_effective ? (
+                    <>
+                      {formatDateHeure(m.date_retour_effective)}
+                      <div className="text-xs text-slate-400">
+                        {m.etat_retour ? libelleEtatRetour(m.etat_retour) : "Rendu"} · prévu {formatDateHeure(m.date_retour_prevue)}
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <span className={m.en_retard ? "font-semibold text-red-600" : undefined}>
+                        {formatDateHeure(m.date_retour_prevue)}
+                      </span>
+                      <div className={`text-xs ${m.en_retard ? "text-red-500" : "text-slate-400"}`}>
+                        {m.en_retard ? "dépassé, non rendu" : "prévu"}
+                      </div>
+                    </>
+                  )}
                 </td>
               )}
               <td>
@@ -79,8 +89,14 @@ export function TableMouvements({ mouvements, afficherMateriel = true, peutRetou
                 <td className="text-right">
                   <div className="flex justify-end gap-1.5">
                     {onBon && (
-                      <button type="button" className="btn-secondary btn-sm" onClick={() => onBon(m)} title="Bon de sortie">
-                        <FileText className="h-3.5 w-3.5" /> Bon
+                      <button
+                        type="button"
+                        className="btn-ghost btn-sm"
+                        onClick={() => onBon(m)}
+                        title="Imprimer le bon de sortie"
+                        aria-label={`Bon de sortie ${m.materiel_reference}`}
+                      >
+                        <FileText className="h-4 w-4" />
                       </button>
                     )}
                     {peutRetourner && m.en_cours && (
