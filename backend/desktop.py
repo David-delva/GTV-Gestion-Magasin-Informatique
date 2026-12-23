@@ -423,7 +423,7 @@ def main() -> int:
         js_api=PontBureau(),
         width=largeur,
         height=hauteur,
-        min_size=(1024, 640),
+        min_size=(800, 560),  # interface responsive : menu en tiroir sous 1024 px
         maximized=ecran_trop_petit(largeur, hauteur),
     )
     try:

@@ -94,7 +94,7 @@ export function RapportsInfoPage() {
         }
       />
 
-      <div className="card flex flex-wrap items-end gap-3 p-4">
+      <div className="barre-filtres card flex flex-wrap items-end gap-3 p-4">
         <div>
           <label className="label">Du</label>
           <input type="date" className="input w-44" value={debut} max={fin} onChange={(e) => setDebut(e.target.value)} />

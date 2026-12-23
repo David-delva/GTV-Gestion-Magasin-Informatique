@@ -24,7 +24,7 @@ export function Modal({ ouvert, titre, onFermer, children, pied, largeur = "md" 
 
   if (!ouvert) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-950/60 p-4" onMouseDown={onFermer}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-950/60 p-2 sm:p-4" onMouseDown={onFermer}>
       <div
         role="dialog"
         aria-modal="true"
@@ -39,8 +39,8 @@ export function Modal({ ouvert, titre, onFermer, children, pied, largeur = "md" 
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
-        {pied && <div className="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">{pied}</div>}
+        <div className="overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        {pied && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3 sm:px-5">{pied}</div>}
       </div>
     </div>
   );

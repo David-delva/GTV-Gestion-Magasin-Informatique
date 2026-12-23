@@ -267,7 +267,7 @@ export function ComptesPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap justify-end gap-2">
+      <div className="barre-filtres mb-4 flex flex-wrap justify-end gap-2">
         <select className="input w-44" value={filtreActif} onChange={(e) => setFiltreActif(e.target.value as "" | "1" | "0")}>
           <option value="">Tous les comptes</option>
           <option value="1">Actifs</option>

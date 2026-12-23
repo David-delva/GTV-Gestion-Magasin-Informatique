@@ -12,6 +12,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  Menu,
   Monitor,
   Package,
   ScrollText,
@@ -20,6 +21,7 @@ import {
   UserRound,
   Users,
   Wrench,
+  X,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/auth/AuthContext";
@@ -132,7 +134,7 @@ function Horloge() {
   }, []);
   return (
     <div className="chiffres flex items-baseline gap-2 text-slate-500" title="Heure de Libreville">
-      <span className="text-sm uppercase tracking-wide">{FORMAT_JOUR.format(maintenant)}</span>
+      <span className="hidden text-sm uppercase tracking-wide sm:inline">{FORMAT_JOUR.format(maintenant)}</span>
       <span className="text-xl font-semibold text-brand-900">{FORMAT_HEURE.format(maintenant)}</span>
     </div>
   );
@@ -143,6 +145,15 @@ export function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { data: retards } = useRetards();
+  // Sous 1024 px, le menu devient un tiroir : fermé par défaut, refermé à chaque changement d'écran
+  const [menuOuvert, setMenuOuvert] = useState(false);
+  useEffect(() => setMenuOuvert(false), [location.pathname, location.search]);
+  useEffect(() => {
+    if (!menuOuvert) return;
+    const surTouche = (e: KeyboardEvent) => e.key === "Escape" && setMenuOuvert(false);
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, [menuOuvert]);
   if (!user) return null;
 
   const sections = SECTIONS.map((s) => ({ ...s, liens: s.liens.filter((l) => peut(l.permission)) })).filter(
@@ -158,14 +169,34 @@ export function AppLayout() {
 
   return (
     <div className="flex h-full">
-      <aside className="flex w-[var(--menu-largeur)] shrink-0 flex-col bg-[rgb(var(--menu-fond))]">
+      {menuOuvert && (
+        <div
+          className="fixed inset-0 z-40 bg-brand-950/50 lg:hidden"
+          aria-hidden
+          onClick={() => setMenuOuvert(false)}
+        />
+      )}
+      <aside
+        id="menu-principal"
+        className={`fixed inset-y-0 left-0 z-50 flex w-[var(--menu-largeur)] shrink-0 flex-col bg-[rgb(var(--menu-fond))] shadow-2xl transition-[transform,visibility] duration-200 ease-out motion-reduce:transition-none lg:static lg:visible lg:translate-x-0 lg:shadow-none ${
+          menuOuvert ? "translate-x-0" : "invisible -translate-x-full"
+        }`}
+      >
         <div className="filet-gtv h-1 shrink-0" />
         <div className="flex items-center gap-3 py-5 pr-4">
           <CartoucheLogo />
-          <div className="leading-tight">
+          <div className="flex-1 leading-tight">
             <div className="font-display text-xl font-bold uppercase tracking-wide text-white">GTV Gestion</div>
             <div className="text-xs text-ciel-300">Magasin · Informatique</div>
           </div>
+          <button
+            type="button"
+            className="flex h-9 w-9 items-center justify-center rounded text-brand-200 hover:bg-white/10 hover:text-white lg:hidden"
+            onClick={() => setMenuOuvert(false)}
+            aria-label="Fermer le menu"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
         <nav className="flex-1 overflow-y-auto pb-4 pr-3">
           {!motDePasseProvisoire &&
@@ -190,16 +221,26 @@ export function AppLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[var(--entete-hauteur)] shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6">
+        <header className="flex h-[var(--entete-hauteur)] shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <span className="h-6 w-1 bg-brand-600" aria-hidden />
+            <button
+              type="button"
+              className="flex h-10 w-10 items-center justify-center rounded text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ciel-400 lg:hidden"
+              onClick={() => setMenuOuvert(true)}
+              aria-label="Ouvrir le menu"
+              aria-controls="menu-principal"
+              aria-expanded={menuOuvert}
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <span className="hidden h-6 w-1 bg-brand-600 lg:block" aria-hidden />
             <Horloge />
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
             {!motDePasseProvisoire && <CentreNotifications />}
-            <Link to="/mon-compte" className="rounded px-2 py-1 text-right hover:bg-slate-50" title="Mon compte">
-              <div className="text-sm font-semibold text-slate-700">{user.nom_complet}</div>
-              <div className="flex justify-end gap-1">
+            <Link to="/mon-compte" className="min-w-0 rounded px-2 py-1 text-right hover:bg-slate-50" title="Mon compte">
+              <div className="truncate text-sm font-semibold text-slate-700">{user.nom_complet}</div>
+              <div className="hidden justify-end gap-1 md:flex">
                 {user.super_admin ? (
                   <BadgeRole role="super_admin" />
                 ) : (
@@ -210,12 +251,12 @@ export function AppLayout() {
                 )}
               </div>
             </Link>
-            <button type="button" className="btn-secondary btn-sm" onClick={deconnexion}>
-              <LogOut className="h-4 w-4" /> Déconnexion
+            <button type="button" className="btn-secondary btn-sm shrink-0" onClick={deconnexion} title="Déconnexion" aria-label="Déconnexion">
+              <LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Déconnexion</span>
             </button>
           </div>
         </header>
-        <main className="flex-1 overflow-y-auto p-6">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           <ErreurEcran cle={location.pathname}>
             <Suspense fallback={<Chargement />}>
               <Outlet />

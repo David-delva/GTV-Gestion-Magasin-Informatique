@@ -191,7 +191,7 @@ export function VueJournal({ titre, sousTitre, cle, lister, actions: listerActio
     <div>
       <EnTetePage titre={titre} sousTitre={sousTitre} />
 
-      <div className="card mb-4 flex flex-wrap items-end gap-3 p-4">
+      <div className="barre-filtres card mb-4 flex flex-wrap items-end gap-3 p-4">
         <div className="relative min-w-[16rem] flex-1">
           <label className="label">Recherche</label>
           <Search className="pointer-events-none absolute left-3 top-[2.1rem] h-4 w-4 text-slate-400" />

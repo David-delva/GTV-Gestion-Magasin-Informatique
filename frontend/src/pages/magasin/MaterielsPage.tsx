@@ -105,7 +105,7 @@ export function MaterielsPage() {
       <GestionCategories ouvert={categoriesOuvert} onFermer={() => setCategoriesOuvert(false)} />
       <ImpressionEtiquettes ouvert={etiquettesOuvert} materiels={data?.items ?? []} onFermer={() => setEtiquettesOuvert(false)} />
 
-      <div className="card mb-4 grid grid-cols-1 gap-3 p-4 md:grid-cols-[1fr_220px_200px]">
+      <div className="barre-grille card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_220px_200px]">
         <div className="relative">
           <ScanBarcode className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
           <input

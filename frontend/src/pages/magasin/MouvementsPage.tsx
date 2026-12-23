@@ -87,7 +87,7 @@ export function MouvementsPage() {
         }
       />
 
-      <div className="card mb-4 flex flex-wrap items-end gap-3 p-4">
+      <div className="barre-filtres card mb-4 flex flex-wrap items-end gap-3 p-4">
         <div>
           <label className="label">Statut</label>
           <select className="input w-48" value={statut} onChange={(e) => setStatut(e.target.value as Statut)}>

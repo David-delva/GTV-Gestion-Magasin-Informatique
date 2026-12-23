@@ -98,7 +98,7 @@ export function EquipementsPage() {
       <GestionTypes ouvert={typesOuvert} onFermer={() => setTypesOuvert(false)} />
       <ImpressionEtiquettes ouvert={etiquettesOuvert} materiels={(data?.items ?? []).map(sujetEquipement)} onFermer={() => setEtiquettesOuvert(false)} />
 
-      <div className="card mb-4 grid grid-cols-1 gap-3 p-4 md:grid-cols-[1fr_200px_180px_180px]">
+      <div className="barre-grille card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_200px_180px_180px]">
         <div className="relative">
           <ScanBarcode className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
           <input

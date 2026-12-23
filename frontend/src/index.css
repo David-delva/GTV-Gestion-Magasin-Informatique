@@ -435,3 +435,32 @@
     animation: none;
   }
 }
+
+/* ---- Responsive : barres de filtres ----
+ * Bureau (≥ 1024 px) : largeurs fixes d'origine. Fenêtre réduite / tablette : les champs se partagent
+ * la largeur. Téléphone (< 640 px) : un champ par ligne. La recherche occupe toujours la ligne entière.
+ */
+@media (max-width: 1023px) {
+  .barre-filtres > * {
+    flex: 1 1 11rem;
+    min-width: 0;
+  }
+  .barre-filtres .input,
+  .barre-filtres > .relative {
+    width: 100%;
+  }
+  .barre-filtres > .relative:has(input:not([type="date"])) {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 639px) {
+  .barre-filtres > * {
+    flex-basis: 100%;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  /* Grille de filtres : la recherche (1re case) sur toute la largeur, les listes deux par deux */
+  .barre-grille > :first-child {
+    grid-column: 1 / -1;
+  }
+}

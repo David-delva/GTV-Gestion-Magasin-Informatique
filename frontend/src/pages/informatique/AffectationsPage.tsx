@@ -66,7 +66,7 @@ export function AffectationsPage() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="barre-filtres mb-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1 rounded-lg bg-slate-100 p-1">
           {onglets.map((o) => (
             <button

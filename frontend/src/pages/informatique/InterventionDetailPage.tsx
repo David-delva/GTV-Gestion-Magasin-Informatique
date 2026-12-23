@@ -48,7 +48,7 @@ function versSuivi(i: Intervention): Suivi {
 
 function Ligne({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[150px_1fr] gap-2 py-1.5 text-sm">
+    <div className="grid grid-cols-1 gap-x-2 gap-y-0.5 py-1.5 text-sm sm:grid-cols-[150px_1fr]">
       <dt className="text-slate-500">{label}</dt>
       <dd className="whitespace-pre-line text-slate-800">{children ?? "—"}</dd>
     </div>

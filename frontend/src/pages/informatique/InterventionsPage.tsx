@@ -64,7 +64,7 @@ export function InterventionsPage() {
       />
       <NouvelleIntervention ouvert={nouvelle} onFermer={() => setNouvelle(false)} />
 
-      <div className="card mb-4 grid grid-cols-1 gap-3 p-4 md:grid-cols-[1fr_200px_160px_180px]">
+      <div className="barre-grille card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_200px_160px_180px]">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input className="input pl-9" placeholder="N°, équipement, description…" value={saisie} onChange={(e) => setSaisie(e.target.value)} />
