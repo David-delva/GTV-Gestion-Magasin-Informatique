@@ -11,6 +11,7 @@ from app.magasin.models import Emprunteur, Mouvement
 from app.magasin.schemas import EmprunteurCreate, EmprunteurOut, EmprunteurUpdate
 from app.magasin.services.journal import differences, journaliser
 from app.magasin.services.mouvements import condition_en_cours
+from app.core.commun import appliquer_tri
 
 
 def vers_out(e: Emprunteur) -> EmprunteurOut:
@@ -28,11 +29,21 @@ def get(db: Session, emprunteur_id: int) -> EmprunteurOut:
     return vers_out(_get(db, emprunteur_id))
 
 
+COLONNES_TRI = {
+    "nom_complet": func.lower(Emprunteur.nom_complet),
+    "service": func.lower(Emprunteur.service),
+    "email": func.lower(Emprunteur.email),
+    "telephone": Emprunteur.telephone,
+    "actif": Emprunteur.actif,
+}
+
+
 def lister(
     db: Session,
     *,
     actif: bool | None = None,
     q: str | None = None,
+    tri: str | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[list[EmprunteurOut], int, int, int]:
@@ -49,7 +60,7 @@ def lister(
                 func.lower(Emprunteur.telephone).like(motif),
             )
         )
-    requete = requete.order_by(Emprunteur.nom_complet.asc(), Emprunteur.id.asc())
+    requete = appliquer_tri(requete.order_by(Emprunteur.nom_complet.asc(), Emprunteur.id.asc()), tri, COLONNES_TRI)
     items, total, page, page_size = paginer(db, requete, page, page_size)
     return [vers_out(e) for e in items], total, page, page_size
 

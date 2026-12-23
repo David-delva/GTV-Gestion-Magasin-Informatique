@@ -31,6 +31,8 @@ const RapportsPage = page(() => import("@/pages/magasin/RapportsPage"), "Rapport
 const InventairesPage = page(() => import("@/pages/magasin/InventairesPage"), "InventairesPage");
 const InventaireSessionPage = page(() => import("@/pages/magasin/InventaireSessionPage"), "InventaireSessionPage");
 const JournalPage = page(() => import("@/pages/magasin/JournalPage"), "JournalPage");
+const ReservationsPage = page(() => import("@/pages/magasin/ReservationsPage"), "ReservationsPage");
+const PlanningPage = page(() => import("@/pages/magasin/PlanningPage"), "PlanningPage");
 
 // Informatique
 const TableauBordInfoPage = page(() => import("@/pages/informatique/TableauBordInfoPage"), "TableauBordInfoPage");
@@ -92,6 +94,8 @@ export default function App() {
           <Route path="/magasin/mouvements/sortie" element={<R p="magasin.mouvements"><SortiePage /></R>} />
           <Route path="/magasin/mouvements/:id/retour" element={<R p="magasin.mouvements"><RetourPage /></R>} />
           <Route path="/magasin/emprunteurs" element={<R p="magasin.lecture"><EmprunteursPage /></R>} />
+          <Route path="/magasin/reservations" element={<R p="magasin.lecture"><ReservationsPage /></R>} />
+          <Route path="/magasin/planning" element={<R p="magasin.lecture"><PlanningPage /></R>} />
           <Route path="/magasin/rapports" element={<R p="magasin.lecture"><RapportsPage /></R>} />
           <Route path="/magasin/inventaires" element={<R p="magasin.lecture"><InventairesPage /></R>} />
           <Route path="/magasin/inventaires/:ref" element={<R p="magasin.lecture"><InventaireSessionPage /></R>} />

@@ -9,7 +9,7 @@
 
 ## Deux façons de l'installer
 
-**Installateur** (`GTVGestion-Setup-1.0.0.exe`, conseillé) : il copie le programme dans
+**Installateur** (`GTVGestion-Setup-2.0.0.exe`, conseillé) : il copie le programme dans
 `%LOCALAPPDATA%\GTVGestion\app`, crée le raccourci « GTV Gestion (hors ligne) » dans le menu
 Démarrer et, si vous le cochez, sur le Bureau.
 
@@ -23,7 +23,7 @@ Le fichier `SHA256SUMS.txt` livré avec les exécutables donne leur empreinte. D
 commandes :
 
 ```bat
-certutil -hashfile GTVGestion-Setup-1.0.0.exe SHA256
+certutil -hashfile GTVGestion-Setup-2.0.0.exe SHA256
 ```
 
 L'empreinte affichée doit être identique à celle de `SHA256SUMS.txt`. Sinon, le fichier a été abîmé

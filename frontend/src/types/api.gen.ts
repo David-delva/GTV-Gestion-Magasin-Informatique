@@ -24,6 +24,23 @@ export interface AProposOut {
   mode: "exe" | "developpement";
 }
 
+export interface ActionMasseEquipementIn {
+  ids: number[];
+  action: "emplacement" | "service" | "type";
+  valeur?: string | number | null;
+}
+
+export interface ActionMasseMaterielIn {
+  ids: number[];
+  action: "etat" | "emplacement" | "categorie";
+  valeur?: string | number | null;
+}
+
+export interface ActionMasseOut {
+  modifies: number;
+  inchanges: number;
+}
+
 export interface AffectationIn {
   agent_id?: number | null;
   service?: string | null;
@@ -93,6 +110,10 @@ export interface AlerteOut {
 
 export interface AnnulationIn {
   motif: string;
+}
+
+export interface AnnulationReservationIn {
+  motif?: string | null;
 }
 
 export interface AuthActionJournal {
@@ -215,6 +236,21 @@ export interface DestinationIn {
   destination: string;
 }
 
+export interface DisponibiliteIn {
+  materiel_ids: number[];
+  date_debut: string;
+  date_fin: string;
+  exclure_reservation_id?: number | null;
+}
+
+export interface DisponibiliteOut {
+  materiel_id: number;
+  reference: string;
+  designation: string;
+  statut: "libre" | "avertissement" | "conflit" | "indisponible";
+  message: string | null;
+}
+
 export interface EmprunteurCreate {
   nom_complet: string;
   service?: string | null;
@@ -310,6 +346,12 @@ export interface EquipementUpdate {
   identifiant?: string | null;
 }
 
+export interface ErreurLigne {
+  materiel_id: number;
+  reference: string;
+  message: string;
+}
+
 export interface EtatCopieExterne {
   destination: string;
   date: string | null;
@@ -332,6 +374,23 @@ export interface EtatSauvegardesOut {
   derniere_auto_message: string | null;
   copie_externe: EtatCopieExterne;
   alerte: string | null;
+}
+
+export interface Groupe {
+  type: string;
+  libelle: string;
+  items: Resultat[];
+}
+
+export interface HonorerIn {
+  etat_sortie?: "neuf" | "bon" | "usage";
+  materiel_ids?: number[] | null;
+}
+
+export interface HonorerOut {
+  reservation: ReservationOut;
+  mouvements: number[];
+  erreurs: ErreurLigne[];
 }
 
 export interface ImageOut {
@@ -802,6 +861,35 @@ export interface PieceJointeOut {
   ajoute_par: string | null;
 }
 
+export interface PlanningBarre {
+  type: "reservation" | "pret";
+  materiel_id: number;
+  debut: string;
+  fin: string;
+  libelle: string;
+  detail: string | null;
+  reservation_id: number | null;
+  mouvement_id: number | null;
+  statut: string;
+  en_retard: boolean;
+}
+
+export interface PlanningMateriel {
+  id: number;
+  reference: string;
+  designation: string;
+  categorie: string | null;
+  etat: string;
+}
+
+export interface PlanningOut {
+  du: string;
+  au: string;
+  materiels: PlanningMateriel[];
+  barres: PlanningBarre[];
+  total_materiels: number;
+}
+
 export interface PointageOut {
   equipement_id: number;
   identifiant: string;
@@ -863,6 +951,12 @@ export interface RapportOut {
   par_categorie: CategorieSorties[];
 }
 
+export interface RechercheOut {
+  q: string;
+  groupes: Groupe[];
+  exact: Resultat | null;
+}
+
 export interface RecuperationIn {
   email: string;
   code: string;
@@ -876,6 +970,58 @@ export interface ReferenceOut {
 
 export interface ReformeIn {
   motif: string;
+}
+
+export interface ReservationIn {
+  emprunteur_id: number;
+  motif: string;
+  date_debut: string;
+  date_fin: string;
+  materiel_ids: number[];
+  remarque?: string | null;
+}
+
+export interface ReservationLigneOut {
+  id: number;
+  materiel_id: number;
+  reference: string;
+  designation: string;
+  categorie: string | null;
+  emplacement: string | null;
+  etat: string;
+  code_barre: string | null;
+  mouvement_id: number | null;
+}
+
+export interface ReservationOut {
+  id: number;
+  numero: string;
+  emprunteur_id: number;
+  emprunteur_nom: string;
+  emprunteur_service: string | null;
+  emprunteur_telephone: string | null;
+  motif: string;
+  date_debut: string;
+  date_fin: string;
+  statut: "confirmee" | "honoree" | "annulee";
+  statut_calcule: "confirmee" | "honoree" | "annulee" | "non_honoree";
+  remarque: string | null;
+  cree_par: string | null;
+  created_at: string;
+  annulee_par: string | null;
+  motif_annulation: string | null;
+  lignes: ReservationLigneOut[];
+  nb_lignes: number;
+  nb_sorties: number;
+  avertissements: string[];
+}
+
+export interface Resultat {
+  type: string;
+  id: number;
+  titre: string;
+  sous_titre: string | null;
+  badge: string | null;
 }
 
 export interface ResultatRestauration {

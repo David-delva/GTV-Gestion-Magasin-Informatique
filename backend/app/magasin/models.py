@@ -17,6 +17,8 @@ ETATS_MATERIEL = ("disponible", "en_pret", "en_reparation", "hors_service")
 TYPES_MOUVEMENT = ("SORTIE", "ENTREE")
 ETATS_SORTIE = ("neuf", "bon", "usage")
 ETATS_RETOUR = ("bon", "endommage", "panne")
+# « non honorée » n'est jamais stocké : calculé (confirmée, début dépassé de 24 h, rien de sorti)
+STATUTS_RESERVATION = ("confirmee", "honoree", "annulee")
 
 
 def _in(col: str, valeurs: tuple[str, ...]) -> str:
@@ -124,3 +126,53 @@ class Journal(JournalMixin, Base):
     """Journal d'activité du Magasin (écrit dans la même transaction que l'action)."""
 
     __tablename__ = "journal"
+
+
+class Reservation(Base):
+    """Réservation de matériel pour une période (tournage, émission) : préparée puis sortie (« honorée »)."""
+
+    __tablename__ = "reservations"
+    __table_args__ = (
+        CheckConstraint(_in("statut", STATUTS_RESERVATION), name="ck_reservations_statut"),
+        CheckConstraint("date_fin > date_debut", name="ck_reservations_periode"),
+        Index("ux_reservations_numero", "numero", unique=True),
+        Index("ix_reservations_periode", "date_debut", "date_fin"),
+        Index("ix_reservations_statut", "statut"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    numero: Mapped[str] = mapped_column(String(20), nullable=False)
+    emprunteur_id: Mapped[int] = mapped_column(ForeignKey("emprunteurs.id"), nullable=False, index=True)
+    motif: Mapped[str] = mapped_column(Text, nullable=False)
+    date_debut: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    date_fin: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False)
+    statut: Mapped[str] = mapped_column(String(12), nullable=False, default="confirmee")
+    remarque: Mapped[str | None] = mapped_column(Text)
+    cree_par: Mapped[str | None] = mapped_column(String(150))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+    annulee_par: Mapped[str | None] = mapped_column(String(150))
+    motif_annulation: Mapped[str | None] = mapped_column(Text)
+
+    emprunteur: Mapped[Emprunteur] = relationship(lazy="joined")
+    lignes: Mapped[list[ReservationLigne]] = relationship(
+        back_populates="reservation", cascade="all, delete-orphan", lazy="selectin",
+        order_by="ReservationLigne.id",
+    )
+
+
+class ReservationLigne(Base):
+    """Un matériel d'une réservation ; `mouvement_id` est renseigné quand il est sorti."""
+
+    __tablename__ = "reservation_lignes"
+    __table_args__ = (
+        Index("ux_reservation_lignes_materiel", "reservation_id", "materiel_id", unique=True),
+        Index("ix_reservation_lignes_materiel_id", "materiel_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    reservation_id: Mapped[int] = mapped_column(ForeignKey("reservations.id", ondelete="CASCADE"), nullable=False)
+    materiel_id: Mapped[int] = mapped_column(ForeignKey("materiels.id"), nullable=False)
+    mouvement_id: Mapped[int | None] = mapped_column(ForeignKey("mouvements.id"))
+
+    reservation: Mapped[Reservation] = relationship(back_populates="lignes")
+    materiel: Mapped[Materiel] = relationship(lazy="joined")

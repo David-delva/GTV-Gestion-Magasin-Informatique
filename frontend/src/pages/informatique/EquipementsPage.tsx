@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Laptop, Plus, Printer, ScanBarcode, Shapes, X } from "lucide-react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Laptop, Loader2, Plus, Printer, ScanBarcode, Shapes, X } from "lucide-react";
 import { equipementsApi } from "@/api/informatique";
 import { estErreur404, messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
@@ -13,10 +13,13 @@ import { ImpressionEtiquettes } from "@/components/ImpressionEtiquettes";
 import { ETATS_EQUIPEMENT, useTypesEquipement } from "@/components/informatique/communs";
 import { GestionTypes } from "@/components/informatique/GestionTypes";
 import { Pagination } from "@/components/Pagination";
+import { BarreSelection, CaseSelection, EnTeteTriable } from "@/components/TableauAvance";
 import { useToast } from "@/components/Toast";
 import { formatDate, LIBELLES_ETAT_EQUIPEMENT } from "@/lib/format";
+import { useSelection } from "@/lib/selection";
+import { useTri } from "@/lib/tri";
 import { useDebounce } from "@/lib/useDebounce";
-import type { EtatEquipement } from "@/types";
+import type { Equipement, EtatEquipement } from "@/types";
 
 const PAGE_SIZE = 20;
 
@@ -37,14 +40,43 @@ export function EquipementsPage() {
   const agentId = Number(params.get("agent")) || null;
   const [typesOuvert, setTypesOuvert] = useState(false);
   const [etiquettesOuvert, setEtiquettesOuvert] = useState(false);
+  const [etiquettesSelection, setEtiquettesSelection] = useState(false);
+  const queryClient = useQueryClient();
+  const tri = useTri(useCallback(() => setPage(1), []));
+  const selection = useSelection<Equipement>();
+  const [actionMasse, setActionMasse] = useState<"" | "emplacement" | "service" | "type">("");
+  const [valeurMasse, setValeurMasse] = useState("");
+  const [envoiMasse, setEnvoiMasse] = useState(false);
 
   useEffect(() => setPage(1), [q, type, etat, serviceQ, agentId]);
+
+  const appliquerMasse = async () => {
+    if (!actionMasse) return;
+    if (actionMasse === "type" && !valeurMasse) return toast.avertissement("Choisissez le nouveau type.");
+    setEnvoiMasse(true);
+    try {
+      const valeur = actionMasse === "type" ? Number(valeurMasse) : valeurMasse || null;
+      const r = await equipementsApi.actionsMasse(selection.ids, actionMasse, valeur);
+      await queryClient.invalidateQueries({ queryKey: ["info-equipements"] });
+      toast.succes(`${r.modifies} équipement(s) modifié(s).`, {
+        detail: r.inchanges ? `${r.inchanges} déjà à cette valeur.` : "Chaque modification est inscrite au journal.",
+      });
+      selection.vider();
+      setActionMasse("");
+      setValeurMasse("");
+    } catch (e) {
+      toast.erreur(messageErreur(e));
+    } finally {
+      setEnvoiMasse(false);
+    }
+  };
 
   const { data: types = [] } = useTypesEquipement();
   const filtres = { q, etat, type_id: type ? Number(type) : null, service: serviceQ, agent_id: agentId };
   const { data, isLoading, error } = useQuery({
-    queryKey: ["info-equipements", filtres, page],
-    queryFn: () => equipementsApi.lister({ ...filtres, inclure_reformes: etat === "reforme", page, page_size: PAGE_SIZE }),
+    queryKey: ["info-equipements", filtres, page, tri.valeur],
+    queryFn: () =>
+      equipementsApi.lister({ ...filtres, inclure_reformes: etat === "reforme", tri: tri.valeur, page, page_size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   });
 
@@ -133,7 +165,18 @@ export function EquipementsPage() {
       {agentId !== null && (
         <div className="mb-4 flex items-center gap-2 text-sm text-slate-600">
           Équipements de l'agent{data?.items[0]?.agent_nom ? ` ${data.items[0].agent_nom}` : ""}
-          <button type="button" className="btn-ghost btn-sm" onClick={() => setParams({})} title="Retirer ce filtre">
+          <button
+            type="button"
+            className="btn-ghost btn-sm"
+            onClick={() =>
+              setParams((p) => {
+                const n = new URLSearchParams(p);
+                n.delete("agent");
+                return n;
+              })
+            }
+            title="Retirer ce filtre"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -152,17 +195,27 @@ export function EquipementsPage() {
               <table className="table-base">
                 <thead>
                   <tr>
-                    <th>Identifiant</th>
-                    <th>Équipement</th>
-                    <th>Affecté à</th>
-                    <th>Emplacement</th>
-                    <th>Garantie</th>
-                    <th>État</th>
+                    <th className="col-case">
+                      <CaseSelection etat={selection.etatPage(data.items)} onChange={() => selection.basculerPage(data.items)} libelle="Cocher toute la page" />
+                    </th>
+                    <EnTeteTriable champ="identifiant" tri={tri}>Identifiant</EnTeteTriable>
+                    <EnTeteTriable champ="type" tri={tri}>Équipement</EnTeteTriable>
+                    <EnTeteTriable champ="agent" tri={tri}>Affecté à</EnTeteTriable>
+                    <EnTeteTriable champ="emplacement" tri={tri}>Emplacement</EnTeteTriable>
+                    <EnTeteTriable champ="fin_garantie" tri={tri}>Garantie</EnTeteTriable>
+                    <EnTeteTriable champ="etat" tri={tri}>État</EnTeteTriable>
                   </tr>
                 </thead>
                 <tbody>
                   {data.items.map((e) => (
-                    <tr key={e.id} className="cursor-pointer hover:bg-slate-50" onClick={() => navigate(`/informatique/equipements/${e.id}`)}>
+                    <tr
+                      key={e.id}
+                      className={`cursor-pointer hover:bg-slate-50 ${selection.estCoche(e.id) ? "ligne-cochee" : ""}`}
+                      onClick={() => navigate(`/informatique/equipements/${e.id}`)}
+                    >
+                      <td className="col-case" onClick={(ev) => ev.stopPropagation()}>
+                        <CaseSelection etat={selection.estCoche(e.id)} onChange={() => selection.basculer(e)} libelle={`Sélectionner ${e.identifiant}`} />
+                      </td>
                       <td className="font-mono text-sm font-medium text-brand-800">{e.identifiant}</td>
                       <td>
                         <div className="font-medium text-slate-800">{e.designation}</div>
@@ -195,6 +248,60 @@ export function EquipementsPage() {
           </>
         )}
       </div>
+
+      <BarreSelection nombre={selection.nombre} onVider={selection.vider}>
+        <button type="button" className="btn-secondary btn-sm" onClick={() => setEtiquettesSelection(true)}>
+          <Printer className="h-3.5 w-3.5" /> Étiquettes
+        </button>
+        {peut("informatique.exports") && (
+          <BoutonsExport url="/informatique/exports/equipements" params={{ ids: selection.ids.join(","), inclure_reformes: true }} nom="parc_selection" titre="la sélection" />
+        )}
+        {gestion && (
+          <>
+            <select
+              className="input w-auto"
+              value={actionMasse}
+              onChange={(ev) => {
+                setActionMasse(ev.target.value as typeof actionMasse);
+                setValeurMasse("");
+              }}
+              aria-label="Modifier la sélection"
+            >
+              <option value="">Modifier…</option>
+              <option value="emplacement">Emplacement</option>
+              <option value="service">Service</option>
+              <option value="type">Type</option>
+            </select>
+            {(actionMasse === "emplacement" || actionMasse === "service") && (
+              <input
+                className="input w-48"
+                value={valeurMasse}
+                onChange={(ev) => setValeurMasse(ev.target.value)}
+                placeholder={actionMasse === "service" ? "Nouveau service (vide = effacer)" : "Nouvel emplacement (vide = effacer)"}
+                aria-label="Nouvelle valeur"
+              />
+            )}
+            {actionMasse === "type" && (
+              <select className="input w-auto" value={valeurMasse} onChange={(ev) => setValeurMasse(ev.target.value)} aria-label="Nouveau type">
+                <option value="">Nouveau type…</option>
+                {types
+                  .filter((t) => t.actif)
+                  .map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.nom}
+                    </option>
+                  ))}
+              </select>
+            )}
+            {actionMasse && (
+              <button type="button" className="btn-primary btn-sm" onClick={appliquerMasse} disabled={envoiMasse}>
+                {envoiMasse && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Appliquer à {selection.nombre}
+              </button>
+            )}
+          </>
+        )}
+      </BarreSelection>
+      <ImpressionEtiquettes ouvert={etiquettesSelection} materiels={selection.items.map(sujetEquipement)} onFermer={() => setEtiquettesSelection(false)} />
     </div>
   );
 }

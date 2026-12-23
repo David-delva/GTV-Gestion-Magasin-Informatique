@@ -33,6 +33,8 @@ CONNECTE = {
     ("PUT", "/api/auth/mot-de-passe"),
     ("POST", "/api/auth/code-recuperation"),
     ("GET", "/api/a-propos"),
+    # Résultats filtrés selon les droits du compte (vérifié par tests/test_recherche_globale.py)
+    ("GET", "/api/recherche"),
 }
 
 

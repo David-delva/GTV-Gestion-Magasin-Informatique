@@ -23,6 +23,8 @@ def fichiers(db: Session, date_debut: date | None = None, date_fin: date | None 
         ("materiel.xlsx", svc_xlsx.xlsx_materiels(db)),
         ("mouvements.pdf", listes_pdf.mouvements(db, auteur=auteur)),
         ("mouvements.xlsx", svc_xlsx.xlsx_mouvements(db)),
+        ("reservations.pdf", listes_pdf.reservations(db, auteur=auteur)),
+        ("reservations.xlsx", svc_xlsx.xlsx_reservations(db)),
     ]
     for inv in svc_inventaires.lister(db):
         ref = inv.reference_session

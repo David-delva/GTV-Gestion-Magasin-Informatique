@@ -190,7 +190,7 @@ Inno Setup s'il est présent, puis `dist\SHA256SUMS.txt`.
 Résultats dans `dist\` :
 - `GTVGestion.exe` : version portable, un seul fichier ;
 - `GTVGestion\` : version dossier ;
-- `GTVGestion-Setup-1.0.0.exe` : l'installateur (si Inno Setup 6 est installé) ;
+- `GTVGestion-Setup-2.0.0.exe` : l'installateur (si Inno Setup 6 est installé) ;
 - `SHA256SUMS.txt` : empreintes à comparer avec `certutil -hashfile <fichier> SHA256`.
 
 Les exécutables ne sont pas signés (pas de certificat de signature de code) : Windows SmartScreen

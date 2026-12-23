@@ -1,9 +1,10 @@
-import type { EtatEquipement, EtatMateriel, Intervention, Mouvement } from "@/types";
+import type { EtatEquipement, EtatMateriel, Intervention, Mouvement, StatutReservation } from "@/types";
 import {
   LIBELLES_ETAT,
   LIBELLES_ETAT_EQUIPEMENT,
   LIBELLES_PRIORITE,
   LIBELLES_STATUT_INTERVENTION,
+  LIBELLES_STATUT_RESERVATION,
   libelleRole,
 } from "@/lib/format";
 
@@ -93,4 +94,16 @@ export function BadgeActif({ actif }: { actif: boolean }) {
   ) : (
     <span className={`${BASE} bg-slate-100 text-slate-500 ring-slate-500/20`}>Inactif</span>
   );
+}
+
+// ---------- Réservations ----------
+const STYLES_RESERVATION: Record<StatutReservation, string> = {
+  confirmee: "bg-brand-50 text-brand-700 ring-brand-600/20",
+  honoree: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+  annulee: "bg-slate-100 text-slate-500 ring-slate-500/20 line-through",
+  non_honoree: "bg-amber-50 text-amber-800 ring-amber-600/30",
+};
+
+export function BadgeReservation({ statut }: { statut: StatutReservation }) {
+  return <span className={`${BASE} ${STYLES_RESERVATION[statut]}`}>{LIBELLES_STATUT_RESERVATION[statut]}</span>;
 }

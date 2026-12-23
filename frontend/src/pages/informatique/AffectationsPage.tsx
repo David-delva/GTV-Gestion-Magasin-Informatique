@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowRightLeft } from "lucide-react";
 import { affectationsApi, mouvementsInfoApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { EnTeteTriable } from "@/components/TableauAvance";
 import { BoutonsExport } from "@/components/BoutonsExport";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
 import { Pagination } from "@/components/Pagination";
+import { useTri } from "@/lib/tri";
 import { formatDateHeure } from "@/lib/format";
 
 const PAGE_SIZE = 25;
@@ -19,16 +21,18 @@ export function AffectationsPage() {
   const [vue, setVue] = useState<Vue>("en_cours");
   const [type, setType] = useState<"" | "affectation" | "pret">("");
   const [page, setPage] = useState(1);
+  const tri = useTri(useCallback(() => setPage(1), []));
 
   useEffect(() => setPage(1), [vue, type]);
 
   const liste = useQuery({
-    queryKey: ["info-affectations", vue, type, page],
+    queryKey: ["info-affectations", vue, type, page, tri.valeur],
     queryFn: () =>
       affectationsApi.lister({
         en_cours: vue === "toutes" ? undefined : true,
         en_retard: vue === "retards" ? true : undefined,
         type,
+        tri: tri.valeur,
         page,
         page_size: PAGE_SIZE,
       }),
@@ -141,12 +145,12 @@ export function AffectationsPage() {
               <table className="table-base">
                 <thead>
                   <tr>
-                    <th>Équipement</th>
-                    <th>Type</th>
-                    <th>Agent / service</th>
+                    <EnTeteTriable champ="equipement" tri={tri}>Équipement</EnTeteTriable>
+                    <EnTeteTriable champ="type" tri={tri}>Type</EnTeteTriable>
+                    <EnTeteTriable champ="agent" tri={tri}>Agent / service</EnTeteTriable>
                     <th>Emplacement</th>
-                    <th>Depuis</th>
-                    <th>{vue === "toutes" ? "Fin" : "Retour prévu"}</th>
+                    <EnTeteTriable champ="date_debut" tri={tri}>Depuis</EnTeteTriable>
+                    {vue === "toutes" ? <EnTeteTriable champ="date_fin" tri={tri}>Fin</EnTeteTriable> : <EnTeteTriable champ="date_retour_prevue" tri={tri}>Retour prévu</EnTeteTriable>}
                   </tr>
                 </thead>
                 <tbody>

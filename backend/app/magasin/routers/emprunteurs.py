@@ -13,11 +13,12 @@ router = APIRouter(prefix="/emprunteurs", tags=["magasin : emprunteurs"])
 def lister(
     actif: bool | None = None,
     q: str | None = None,
+    tri: str | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=500),
     db: Session = Depends(get_db),
 ) -> Page[EmprunteurOut]:
-    items, total, page, page_size = svc.lister(db, actif=actif, q=q, page=page, page_size=page_size)
+    items, total, page, page_size = svc.lister(db, actif=actif, q=q, tri=tri, page=page, page_size=page_size)
     return Page[EmprunteurOut](items=items, total=total, page=page, page_size=page_size)
 
 

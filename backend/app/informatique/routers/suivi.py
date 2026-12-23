@@ -43,12 +43,12 @@ LECTURE = [Depends(exiger("informatique.lecture"))]
 @router.get("/affectations", response_model=Page[AffectationOut], dependencies=LECTURE)
 def lister_affectations(
     agent_id: int | None = None, service: str | None = None, en_cours: bool | None = None,
-    type: Literal["affectation", "pret"] | None = None, en_retard: bool | None = None,
+    type: Literal["affectation", "pret"] | None = None, en_retard: bool | None = None, tri: str | None = None,
     page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
 ) -> Page[AffectationOut]:
     items, total, page, page_size = svc_affectations.lister(
         db, agent_id=agent_id, service=service, en_cours_seulement=en_cours, type_=type, en_retard=en_retard,
-        page=page, page_size=page_size)
+        tri=tri, page=page, page_size=page_size)
     return Page[AffectationOut](items=items, total=total, page=page, page_size=page_size)
 
 
@@ -67,12 +67,12 @@ def lister_mouvements(
 def lister_interventions(
     statut: StatutIntervention | None = None, ouvertes: bool | None = None, equipement_id: int | None = None,
     type: TypeIntervention | None = None, priorite: Priorite | None = None, q: str | None = None,
-    date_debut: date | None = None, date_fin: date | None = None,
+    date_debut: date | None = None, date_fin: date | None = None, tri: str | None = None,
     page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
 ) -> Page[InterventionOut]:
     items, total, page, page_size = svc_interventions.lister(
         db, statut=statut, ouvertes=ouvertes, equipement_id=equipement_id, type_=type, priorite=priorite, q=q,
-        date_debut=date_debut, date_fin=date_fin, page=page, page_size=page_size)
+        date_debut=date_debut, date_fin=date_fin, tri=tri, page=page, page_size=page_size)
     return Page[InterventionOut](items=items, total=total, page=page, page_size=page_size)
 
 
@@ -108,10 +108,10 @@ def annuler_intervention(intervention_id: int, data: AnnulationIn, db: Session =
 # ---------- Logiciels ----------
 @router.get("/logiciels", response_model=Page[LogicielOut], dependencies=LECTURE)
 def lister_logiciels(
-    q: str | None = None, actif: bool | None = None, a_echeance: bool | None = None,
+    q: str | None = None, actif: bool | None = None, a_echeance: bool | None = None, tri: str | None = None,
     page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
 ) -> Page[LogicielOut]:
-    items, total, page, page_size = svc_logiciels.lister(db, q=q, actif=actif, a_echeance=a_echeance, page=page,
+    items, total, page, page_size = svc_logiciels.lister(db, q=q, actif=actif, a_echeance=a_echeance, tri=tri, page=page,
                                                          page_size=page_size)
     return Page[LogicielOut](items=items, total=total, page=page, page_size=page_size)
 

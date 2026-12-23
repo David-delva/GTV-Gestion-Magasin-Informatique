@@ -24,7 +24,7 @@ def _edition(nb: int, libelle: str, precisions: list[str] | None = None) -> str:
 
 def equipements(db: Session, *, auteur: str | None = None, **filtres: object) -> bytes:
     items, total, _, _ = svc_equipements.lister(db, page=1, page_size=100_000, **filtres)  # type: ignore[arg-type]
-    precisions = []
+    precisions = ["sélection"] if filtres.get("ids") else []
     if filtres.get("q"):
         precisions.append(f"recherche « {filtres['q']} »")
     if filtres.get("etat"):

@@ -47,10 +47,10 @@ def modifier_type(type_id: int, data: TypeEquipementUpdate, db: Session = Depend
 
 @router.get("/agents", response_model=Page[AgentOut], dependencies=LECTURE)
 def lister_agents(
-    q: str | None = None, service: str | None = None, actif: bool | None = None,
+    q: str | None = None, service: str | None = None, actif: bool | None = None, tri: str | None = None,
     page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=500), db: Session = Depends(get_db),
 ) -> Page[AgentOut]:
-    items, total, page, page_size = svc_agents.lister(db, q=q, service=service, actif=actif, page=page,
+    items, total, page, page_size = svc_agents.lister(db, q=q, service=service, actif=actif, tri=tri, page=page,
                                                       page_size=page_size)
     return Page[AgentOut](items=items, total=total, page=page, page_size=page_size)
 

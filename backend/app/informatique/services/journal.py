@@ -15,6 +15,7 @@ from app.informatique.schemas import JournalOut
 LIBELLES_ACTIONS: dict[str, str] = {
     "EQUIPEMENT_CREE": "Équipement créé",
     "EQUIPEMENT_MODIFIE": "Équipement modifié",
+    "EQUIPEMENT_MASSE": "Modification groupée d'équipements",
     "EQUIPEMENT_SUPPRIME": "Équipement supprimé",
     "TYPE_CREE": "Type d'équipement créé",
     "TYPE_MODIFIE": "Type d'équipement modifié",

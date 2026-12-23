@@ -21,3 +21,10 @@ class Page(BaseModel, Generic[T]):
     total: int
     page: int
     page_size: int
+
+
+class ActionMasseOut(BaseModel):
+    """Résultat d'une modification groupée : éléments modifiés et éléments déjà à la valeur demandée."""
+
+    modifies: int
+    inchanges: int

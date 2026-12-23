@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppWindow, MonitorDown, Pencil, Plus, Power, Search, X } from "lucide-react";
 import { logicielsApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { EnTeteTriable } from "@/components/TableauAvance";
 import { BadgeActif } from "@/components/Badges";
 import { BoutonsExport } from "@/components/BoutonsExport";
 import { Champ } from "@/components/Champ";
@@ -14,6 +15,7 @@ import { Modal } from "@/components/Modal";
 import { Pagination } from "@/components/Pagination";
 import { SelectRecherche } from "@/components/SelectRecherche";
 import { useToast } from "@/components/Toast";
+import { useTri } from "@/lib/tri";
 import { formatDate, formatFCFA, LIBELLES_TYPE_LICENCE } from "@/lib/format";
 import { useDebounce } from "@/lib/useDebounce";
 import type { Logiciel, LogicielIn } from "@/types";
@@ -145,18 +147,21 @@ export function LogicielsPage() {
   const gestion = peut("informatique.gestion");
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [recherche, setRecherche] = useState("");
+  const [paramsUrl] = useSearchParams();
+  // Recherche reçue de la palette Ctrl+K (?q=)
+  const [recherche, setRecherche] = useState(() => paramsUrl.get("q") ?? "");
   const q = useDebounce(recherche, 300);
   const [aEcheance, setAEcheance] = useState(false);
   const [page, setPage] = useState(1);
+  const tri = useTri(useCallback(() => setPage(1), []));
   const [formulaire, setFormulaire] = useState<{ cible?: Logiciel; saisie: Saisie } | null>(null);
   const [installations, setInstallations] = useState<Logiciel | null>(null);
 
   useEffect(() => setPage(1), [q, aEcheance]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["info-logiciels", q, aEcheance, page],
-    queryFn: () => logicielsApi.lister({ q, a_echeance: aEcheance || undefined, page, page_size: PAGE_SIZE }),
+    queryKey: ["info-logiciels", q, aEcheance, page, tri.valeur],
+    queryFn: () => logicielsApi.lister({ q, a_echeance: aEcheance || undefined, tri: tri.valeur, page, page_size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   });
 
@@ -225,11 +230,11 @@ export function LogicielsPage() {
               <table className="table-base">
                 <thead>
                   <tr>
-                    <th>Logiciel</th>
-                    <th>Licence</th>
-                    <th>Postes</th>
-                    <th>Expiration</th>
-                    <th>Coût</th>
+                    <EnTeteTriable champ="nom" tri={tri}>Logiciel</EnTeteTriable>
+                    <EnTeteTriable champ="type_licence" tri={tri}>Licence</EnTeteTriable>
+                    <EnTeteTriable champ="nb_licences" tri={tri}>Postes</EnTeteTriable>
+                    <EnTeteTriable champ="date_expiration" tri={tri}>Expiration</EnTeteTriable>
+                    <EnTeteTriable champ="cout" tri={tri}>Coût</EnTeteTriable>
                     <th>Statut</th>
                     <th />
                   </tr>

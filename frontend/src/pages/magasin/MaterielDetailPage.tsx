@@ -14,6 +14,7 @@ import { ImpressionEtiquettes } from "@/components/ImpressionEtiquettes";
 import { ConfirmDialog, Modal } from "@/components/Modal";
 import { MaterielForm } from "@/components/MaterielForm";
 import { TableMouvements } from "@/components/TableMouvements";
+import { ReservationsMateriel } from "@/components/reservations/ReservationsMateriel";
 import { useToast } from "@/components/Toast";
 import { formatDate, formatDateHeure, formatFCFA, libelleEtatSortie } from "@/lib/format";
 import type { Mouvement } from "@/types";
@@ -234,6 +235,8 @@ export function MaterielDetailPage() {
       </div>
 
       <GalerieImages materielId={m.id} reference={m.reference} modifiable={peutGerer} />
+
+      <ReservationsMateriel materiel={m} />
 
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">

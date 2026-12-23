@@ -26,6 +26,7 @@ from app.informatique.schemas import (
     TableauBordInfo,
 )
 from app.core.archive import MIME_ZIP, zipper
+from app.core.commun import ids_selection
 from app.core.errors import ErreurMetier
 from app.core.pdf import MIME_PDF
 from app.core.pdf import horodatage as horodatage_pdf
@@ -117,9 +118,11 @@ def _xlsx(contenu: bytes, nom: str) -> Response:
 @router.get("/exports/equipements.xlsx", dependencies=EXPORTS)
 def export_equipements(
     q: str | None = None, etat: EtatEquipement | None = None, type_id: int | None = None,
-    service: str | None = None, db: Session = Depends(get_db),
+    service: str | None = None, ids: str | None = None, db: Session = Depends(get_db),
 ) -> Response:
-    return _xlsx(svc_exports.xlsx_equipements(db, q=q, etat=etat, type_id=type_id, service=service), "parc_informatique")
+    contenu = svc_exports.xlsx_equipements(db, q=q, etat=etat, type_id=type_id, service=service,
+                                           ids=ids_selection(ids))
+    return _xlsx(contenu, "parc_informatique")
 
 
 @router.get("/exports/affectations.xlsx", dependencies=EXPORTS)
@@ -157,11 +160,11 @@ def pdf_rapport(date_debut: date | None = None, date_fin: date | None = None,
 @router.get("/exports/equipements.pdf")
 def pdf_equipements(
     q: str | None = None, etat: EtatEquipement | None = None, type_id: int | None = None,
-    service: str | None = None, compte: CompteCourant = Depends(exiger("informatique.exports")),
-    db: Session = Depends(get_db),
+    service: str | None = None, ids: str | None = None,
+    compte: CompteCourant = Depends(exiger("informatique.exports")), db: Session = Depends(get_db),
 ) -> Response:
     contenu = svc_listes_pdf.equipements(db, auteur=compte.nom_complet, q=q, etat=etat, type_id=type_id,
-                                         service=service)
+                                         service=service, ids=ids_selection(ids))
     return piece(contenu, MIME_PDF, f"parc_informatique_{horodatage_pdf()}.pdf")
 
 

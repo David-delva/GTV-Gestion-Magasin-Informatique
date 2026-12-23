@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowLeftRight, LogOut, X } from "lucide-react";
@@ -10,6 +10,7 @@ import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Fe
 import { Pagination } from "@/components/Pagination";
 import { TableMouvements } from "@/components/TableMouvements";
 import { ImpressionBon } from "@/components/BonMouvement";
+import { useTri } from "@/lib/tri";
 import type { Mouvement } from "@/types";
 
 type Statut = "" | "en_cours" | "en_retard" | "clotures";
@@ -24,9 +25,25 @@ export function MouvementsPage() {
   const [dateDebut, setDateDebut] = useState("");
   const [dateFin, setDateFin] = useState("");
   const [page, setPage] = useState(1);
+  const tri = useTri(useCallback(() => setPage(1), []));
   const [bon, setBon] = useState<Mouvement | null>(null);
 
   useEffect(() => setPage(1), [statut, dateDebut, dateFin, materielId]);
+
+  // Bon ouvert depuis la recherche globale (?bon=)
+  const bonDemande = params.get("bon");
+  useEffect(() => {
+    if (!bonDemande) return;
+    mouvementsApi
+      .detail(Number(bonDemande))
+      .then(setBon)
+      .catch(() => undefined)
+      .finally(() => {
+        const p = new URLSearchParams(params);
+        p.delete("bon");
+        setParams(p, { replace: true });
+      });
+  }, [bonDemande, params, setParams]);
 
   const filtres: FiltresMouvements = {
     materiel_id: materielId,
@@ -34,6 +51,7 @@ export function MouvementsPage() {
     date_fin: dateFin || undefined,
     en_cours: statut === "en_cours" ? true : statut === "clotures" ? false : undefined,
     en_retard: statut === "en_retard" ? true : undefined,
+    tri: tri.valeur,
     page,
     page_size: 20,
   };
@@ -141,7 +159,7 @@ export function MouvementsPage() {
           />
         ) : (
           <>
-            <TableMouvements mouvements={data.items} peutRetourner={peutGerer} onBon={peutExporter ? setBon : undefined} />
+            <TableMouvements mouvements={data.items} peutRetourner={peutGerer} onBon={peutExporter ? setBon : undefined} tri={tri} />
             <Pagination page={data.page} pageSize={data.page_size} total={data.total} onPage={setPage} />
           </>
         )}

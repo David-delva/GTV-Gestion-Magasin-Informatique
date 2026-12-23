@@ -24,6 +24,7 @@ from app.informatique.models import (
 from app.informatique.schemas import EquipementCreate, EquipementOut, EquipementUpdate
 from app.informatique.services import mouvements, references
 from app.informatique.services.journal import journaliser
+from app.core.commun import appliquer_tri
 
 CHAMPS_SUIVIS = (
     "identifiant", "type_id", "marque", "modele", "numero_serie", "configuration", "date_acquisition",
@@ -80,6 +81,21 @@ def par_code(db: Session, code: str) -> Equipement:
     return e
 
 
+COLONNES_TRI = {
+    "identifiant": Equipement.identifiant,
+    "type": select(func.lower(TypeEquipement.nom)).where(TypeEquipement.id == Equipement.type_id).scalar_subquery(),
+    "marque": func.lower(Equipement.marque),
+    "modele": func.lower(Equipement.modele),
+    "etat": Equipement.etat,
+    "service": func.lower(Equipement.service),
+    "agent": func.lower(Agent.nom_complet),
+    "emplacement": func.lower(Equipement.emplacement),
+    "fin_garantie": Equipement.fin_garantie,
+    "date_acquisition": Equipement.date_acquisition,
+    "valeur_achat": Equipement.valeur_achat,
+}
+
+
 def lister(
     db: Session,
     *,
@@ -90,10 +106,14 @@ def lister(
     agent_id: int | None = None,
     garantie_avant: date | None = None,
     inclure_reformes: bool = True,
+    ids: list[int] | None = None,
+    tri: str | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> tuple[list[EquipementOut], int, int, int]:
     requete = select(Equipement).outerjoin(Agent, Equipement.agent_id == Agent.id)
+    if ids:
+        requete = requete.where(Equipement.id.in_(ids))
     if etat:
         requete = requete.where(Equipement.etat == etat)
     elif not inclure_reformes:
@@ -114,7 +134,7 @@ def lister(
             func.lower(Equipement.numero_serie).like(motif), func.lower(Equipement.service).like(motif),
             func.lower(Equipement.emplacement).like(motif), func.lower(Agent.nom_complet).like(motif),
         ))
-    requete = requete.order_by(Equipement.identifiant)
+    requete = appliquer_tri(requete.order_by(Equipement.identifiant), tri, COLONNES_TRI)
     items, total, page, page_size = paginer(db, requete, page, page_size)
     return [vers_out(e) for e in items], total, page, page_size
 
@@ -230,3 +250,44 @@ def supprimer(db: Session, equipement_id: int, operateur: Operateur | None) -> N
     db.delete(e)
     db.commit()
     pieces_jointes.supprimer_dossier(equipement_id)
+
+
+CHAMP_MASSE = {"emplacement": "emplacement", "service": "service", "type": "type_id"}
+
+
+def action_masse(db: Session, ids: list[int], action: str, valeur: object, operateur: Operateur | None) -> tuple[int, int]:
+    """Modification groupée en une seule transaction : tout ou rien, une entrée de journal par équipement."""
+    ids = list(dict.fromkeys(ids))
+    equipements = list(db.scalars(select(Equipement).where(Equipement.id.in_(ids))).unique())
+    if len(equipements) != len(ids):
+        raise Introuvable("Une partie des équipements sélectionnés n'existe plus : actualisez la liste.")
+    if action in ("emplacement", "service"):
+        valeur = (str(valeur).strip() or None) if valeur is not None else None
+        limite = 150 if action == "emplacement" else 100
+        if valeur and len(str(valeur)) > limite:
+            raise ErreurMetier(f"Valeur trop longue ({limite} caractères au plus).")
+    elif action == "type":
+        try:
+            valeur = int(valeur)  # type: ignore[arg-type]
+        except (TypeError, ValueError) as e:
+            raise ErreurMetier("Type d'équipement invalide.") from e
+        if not _verifier_type(db, valeur).actif:
+            raise ErreurMetier("Ce type d'équipement est désactivé : choisissez un type actif.")
+    else:
+        raise ErreurMetier("Action inconnue.")
+    champ = CHAMP_MASSE[action]
+    modifies = 0
+    try:
+        for e in equipements:
+            avant = getattr(e, champ)
+            if avant == valeur:
+                continue
+            setattr(e, champ, valeur)
+            modifies += 1
+            journaliser(db, operateur, "EQUIPEMENT_MASSE", "equipement", e.id,
+                        {"identifiant": e.identifiant, **differences({champ: avant}, {champ: valeur})})
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return modifies, len(equipements) - modifies

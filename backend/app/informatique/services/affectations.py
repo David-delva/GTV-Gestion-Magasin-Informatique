@@ -6,7 +6,7 @@ partiel garantit en plus une seule affectation en cours par équipement.
 """
 from __future__ import annotations
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -18,6 +18,7 @@ from app.informatique.models import STATUTS_OUVERTS, Affectation, Agent, Equipem
 from app.informatique.schemas import AffectationIn, AffectationOut, PretIn, ReformeIn, RetourIn
 from app.informatique.services import equipements, mouvements
 from app.informatique.services.journal import journaliser
+from app.core.commun import appliquer_tri
 
 LIBELLES_ETAT = {
     "en_service": "en service",
@@ -47,10 +48,22 @@ def en_cours(db: Session, equipement_id: int) -> Affectation | None:
                                                Affectation.date_fin.is_(None)))
 
 
+COLONNES_TRI = {
+    "date_debut": Affectation.date_debut,
+    "date_fin": Affectation.date_fin,
+    "date_retour_prevue": Affectation.date_retour_prevue,
+    "type": Affectation.type,
+    "service": func.lower(Affectation.service),
+    "equipement": select(Equipement.identifiant).where(Equipement.id == Affectation.equipement_id).scalar_subquery(),
+    "agent": select(func.lower(Agent.nom_complet)).where(Agent.id == Affectation.agent_id).scalar_subquery(),
+    "responsable": func.lower(Affectation.responsable_nom),
+}
+
+
 def lister(
     db: Session, *, equipement_id: int | None = None, agent_id: int | None = None, service: str | None = None,
     en_cours_seulement: bool | None = None, type_: str | None = None, en_retard: bool | None = None,
-    page: int = 1, page_size: int = 50,
+    tri: str | None = None, page: int = 1, page_size: int = 50,
 ) -> tuple[list[AffectationOut], int, int, int]:
     requete = select(Affectation)
     if equipement_id is not None:
@@ -68,7 +81,8 @@ def lister(
     if en_retard:
         requete = requete.where(Affectation.date_fin.is_(None), Affectation.date_retour_prevue.is_not(None),
                                 Affectation.date_retour_prevue < utcnow())
-    requete = requete.order_by(Affectation.date_debut.desc(), Affectation.id.desc())
+    requete = appliquer_tri(requete.order_by(Affectation.date_debut.desc(), Affectation.id.desc()), tri,
+                            COLONNES_TRI)
     items, total, page, page_size = paginer(db, requete, page, page_size)
     return [vers_out(a) for a in items], total, page, page_size
 

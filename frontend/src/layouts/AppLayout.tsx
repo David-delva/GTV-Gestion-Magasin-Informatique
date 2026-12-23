@@ -1,9 +1,11 @@
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   AppWindow,
   ArrowLeftRight,
   BarChart3,
+  CalendarClock,
+  CalendarRange,
   ClipboardCheck,
   DatabaseBackup,
   Gauge,
@@ -25,6 +27,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/auth/AuthContext";
+import { BoutonRecherche, PaletteCommande, useRaccourciPalette } from "@/components/PaletteCommande";
 import { AlerteRetards, useRetards } from "@/components/AlerteRetards";
 import { CentreNotifications } from "@/components/CentreNotifications";
 import { BadgeRole } from "@/components/Badges";
@@ -63,6 +66,8 @@ const SECTIONS: Section[] = [
       { to: "/magasin", libelle: "Tableau de bord", icone: i(LayoutDashboard), permission: "magasin.lecture", fin: true },
       { to: "/magasin/materiels", libelle: "Matériel", icone: i(Package), permission: "magasin.lecture" },
       { to: "/magasin/mouvements", libelle: "Mouvements", icone: i(ArrowLeftRight), permission: "magasin.lecture", retards: true },
+      { to: "/magasin/reservations", libelle: "Réservations", icone: i(CalendarClock), permission: "magasin.lecture" },
+      { to: "/magasin/planning", libelle: "Planning", icone: i(CalendarRange), permission: "magasin.lecture" },
       { to: "/magasin/inventaires", libelle: "Inventaire", icone: i(ClipboardCheck), permission: "magasin.lecture" },
       { to: "/magasin/emprunteurs", libelle: "Emprunteurs", icone: i(Users), permission: "magasin.lecture" },
       { to: "/magasin/rapports", libelle: "Rapports", icone: i(BarChart3), permission: "magasin.lecture" },
@@ -147,6 +152,11 @@ export function AppLayout() {
   const { data: retards } = useRetards();
   // Sous 1024 px, le menu devient un tiroir : fermé par défaut, refermé à chaque changement d'écran
   const [menuOuvert, setMenuOuvert] = useState(false);
+  const [paletteOuverte, setPaletteOuverte] = useState(false);
+  const ouvrirPalette = useCallback(() => {
+    if (!user?.doit_changer_mdp) setPaletteOuverte(true);
+  }, [user?.doit_changer_mdp]);
+  useRaccourciPalette(ouvrirPalette);
   useEffect(() => setMenuOuvert(false), [location.pathname, location.search]);
   useEffect(() => {
     if (!menuOuvert) return;
@@ -237,6 +247,7 @@ export function AppLayout() {
             <Horloge />
           </div>
           <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+            {!motDePasseProvisoire && <BoutonRecherche onClick={ouvrirPalette} />}
             {!motDePasseProvisoire && <CentreNotifications />}
             <Link to="/mon-compte" className="min-w-0 rounded px-2 py-1 text-right hover:bg-slate-50" title="Mon compte">
               <div className="truncate text-sm font-semibold text-slate-700">{user.nom_complet}</div>
@@ -264,6 +275,7 @@ export function AppLayout() {
           </ErreurEcran>
         </main>
         {!motDePasseProvisoire && acces.magasin && <AlerteRetards />}
+        <PaletteCommande ouvert={paletteOuverte} onFermer={() => setPaletteOuverte(false)} />
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import type {
   Logiciel,
   PrioriteIntervention,
   StatutIntervention,
+  StatutReservation,
   TypeIntervention,
 } from "@/types";
 
@@ -95,6 +96,21 @@ export function retourParDefaut(): string {
 /** Convertit une valeur d'<input type="datetime-local"> (heure de Libreville) en ISO avec fuseau. */
 export function localVersIso(valeur: string): string {
   return `${valeur}:00${DECALAGE_LIBREVILLE}`;
+}
+
+/** Inverse de localVersIso : date ISO vers une valeur d'<input type="datetime-local"> à l'heure de Libreville. */
+export function isoVersLocal(iso: string): string {
+  const parties = new Intl.DateTimeFormat("en-CA", {
+    timeZone: FUSEAU,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(iso));
+  const val = (type: string) => parties.find((p) => p.type === type)?.value ?? "00";
+  return `${val("year")}-${val("month")}-${val("day")}T${val("hour")}:${val("minute")}`;
 }
 
 export function dureeLisible(heures: number | null | undefined): string {
@@ -201,3 +217,10 @@ export function formatTaille(octets: number | null | undefined): string {
   }
   return `${valeur.toFixed(valeur < 10 ? 1 : 0).replace(".", ",")} ${unites[i]}`;
 }
+
+export const LIBELLES_STATUT_RESERVATION: Record<StatutReservation, string> = {
+  confirmee: "Confirmée",
+  honoree: "Honorée",
+  annulee: "Annulée",
+  non_honoree: "Non honorée",
+};

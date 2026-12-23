@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Loader2, Pencil, Plus, Power, Printer, Search, Users } from "lucide-react";
 import { agentsApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { EnTeteTriable } from "@/components/TableauAvance";
 import { BadgeActif } from "@/components/Badges";
 import { Champ } from "@/components/Champ";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
@@ -12,6 +13,7 @@ import { SERVICES_GTV, texteOuNull, useTelechargement } from "@/components/infor
 import { ConfirmDialog, Modal } from "@/components/Modal";
 import { Pagination } from "@/components/Pagination";
 import { useToast } from "@/components/Toast";
+import { useTri } from "@/lib/tri";
 import { useDebounce } from "@/lib/useDebounce";
 import type { Agent, AgentIn } from "@/types";
 
@@ -41,17 +43,20 @@ export function AgentsPage() {
     lancer(`/informatique/agents/${a.id}/fiche.pdf`, {}, `fiche_affectation_${a.nom_complet.replace(/[^\p{L}\p{N}-]+/gu, "_")}.pdf`);
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [recherche, setRecherche] = useState("");
+  const [paramsUrl] = useSearchParams();
+  // Recherche reçue de la palette Ctrl+K (?q=)
+  const [recherche, setRecherche] = useState(() => paramsUrl.get("q") ?? "");
   const q = useDebounce(recherche, 300);
   const [page, setPage] = useState(1);
+  const tri = useTri(useCallback(() => setPage(1), []));
   const [formulaire, setFormulaire] = useState<{ cible?: Agent; saisie: Saisie } | null>(null);
   const [cibleStatut, setCibleStatut] = useState<Agent | null>(null);
 
   useEffect(() => setPage(1), [q]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["info-agents", q, page],
-    queryFn: () => agentsApi.lister({ q, page, page_size: PAGE_SIZE }),
+    queryKey: ["info-agents", q, page, tri.valeur],
+    queryFn: () => agentsApi.lister({ q, tri: tri.valeur, page, page_size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
   });
 
@@ -147,12 +152,12 @@ export function AgentsPage() {
               <table className="table-base">
                 <thead>
                   <tr>
-                    <th>Nom</th>
-                    <th>Service / fonction</th>
+                    <EnTeteTriable champ="nom_complet" tri={tri}>Nom</EnTeteTriable>
+                    <EnTeteTriable champ="service" tri={tri}>Service / fonction</EnTeteTriable>
                     <th>Bureau</th>
                     <th>Contact</th>
                     <th>Équipements</th>
-                    <th>Statut</th>
+                    <EnTeteTriable champ="actif" tri={tri}>Statut</EnTeteTriable>
                     {(gestion || peutExporter) && <th />}
                   </tr>
                 </thead>

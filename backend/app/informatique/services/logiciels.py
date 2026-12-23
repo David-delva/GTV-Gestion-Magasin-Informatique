@@ -14,6 +14,7 @@ from app.informatique.models import Equipement, InstallationLogiciel, Logiciel
 from app.informatique.schemas import InstallationOut, LogicielIn, LogicielOut, LogicielUpdate
 from app.informatique.services import equipements
 from app.informatique.services.journal import journaliser
+from app.core.commun import appliquer_tri
 
 ECHEANCE_JOURS = 90
 
@@ -47,9 +48,20 @@ def get(db: Session, logiciel_id: int) -> Logiciel:
     return lg
 
 
+COLONNES_TRI = {
+    "nom": func.lower(Logiciel.nom),
+    "editeur": func.lower(Logiciel.editeur),
+    "version": Logiciel.version,
+    "type_licence": Logiciel.type_licence,
+    "nb_licences": Logiciel.nb_licences,
+    "date_expiration": Logiciel.date_expiration,
+    "cout": Logiciel.cout,
+}
+
+
 def lister(
     db: Session, *, q: str | None = None, actif: bool | None = None, a_echeance: bool | None = None,
-    page: int = 1, page_size: int = 50,
+    tri: str | None = None, page: int = 1, page_size: int = 50,
 ) -> tuple[list[LogicielOut], int, int, int]:
     requete = select(Logiciel)
     if actif is not None:
@@ -61,7 +73,8 @@ def lister(
         motif = f"%{q.strip().lower()}%"
         requete = requete.where(or_(func.lower(Logiciel.nom).like(motif), func.lower(Logiciel.editeur).like(motif),
                                     func.lower(Logiciel.reference_licence).like(motif)))
-    items, total, page, page_size = paginer(db, requete.order_by(Logiciel.nom, Logiciel.id), page, page_size)
+    items, total, page, page_size = paginer(
+        db, appliquer_tri(requete.order_by(Logiciel.nom, Logiciel.id), tri, COLONNES_TRI), page, page_size)
     return [vers_out(db, lg) for lg in items], total, page, page_size
 
 

@@ -1,8 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Carte } from "@/components/Carte";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, ArrowLeftRight, CheckCircle2, Database, LogOut, Package, PackageCheck, Wrench } from "lucide-react";
-import { devApi, mouvementsApi, statsApi } from "@/api/endpoints";
+import { AlarmClock, ArrowLeftRight, CalendarCheck2, CalendarClock, CheckCircle2, Database, LogOut, Package, PackageCheck, Wrench } from "lucide-react";
+import { devApi, mouvementsApi, reservationsApi, statsApi } from "@/api/endpoints";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { Chargement, EnTetePage, MessageErreur } from "@/components/Feedback";
@@ -27,6 +27,11 @@ export function DashboardPage() {
   const { data: retards = [] } = useQuery({
     queryKey: ["retards"],
     queryFn: mouvementsApi.retards,
+    refetchInterval: 60_000,
+  });
+  const { data: aPreparer = [] } = useQuery({
+    queryKey: ["reservations", "a-preparer"],
+    queryFn: reservationsApi.aPreparer,
     refetchInterval: 60_000,
   });
 
@@ -81,8 +86,8 @@ export function DashboardPage() {
         <Carte titre="Sorties du jour" valeur={data.sorties_jour} icone={<LogOut className="text-ciel-500" />} accent="border-t-ciel-400" sous={`${data.retours_jour} retour(s) aujourd'hui`} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2 tb:grid-cols-[minmax(0,1fr)_21rem] tb:min-h-[17rem] tb:flex-1 tb:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]">
-        <Panneau titre="Derniers mouvements" lien="/magasin/mouvements" className="max-h-[28rem] lg:col-span-2 tb:col-span-1 tb:row-span-2 tb:max-h-none">
+      <div className="grid gap-4 lg:grid-cols-2 tb:grid-cols-[minmax(0,1fr)_21rem] tb:min-h-[17rem] tb:flex-1 tb:grid-rows-[repeat(3,minmax(0,1fr))]">
+        <Panneau titre="Derniers mouvements" lien="/magasin/mouvements" className="max-h-[28rem] lg:col-span-2 tb:col-span-1 tb:row-span-3 tb:max-h-none">
           {data.derniers_mouvements.length === 0 ? (
             <PanneauVide texte="Les sorties et retours apparaîtront ici." />
           ) : (
@@ -118,6 +123,38 @@ export function DashboardPage() {
                       <span className="text-slate-400"> · </span>
                       <span className="text-slate-700">{r.emprunteur_nom}</span>
                       {r.emprunteur_service && <span className="text-slate-400">, {r.emprunteur_service}</span>}
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panneau>
+
+        <Panneau
+          titre="À préparer aujourd'hui"
+          icone={<CalendarClock className="text-brand-600" />}
+          compteur={aPreparer.length}
+          lien="/magasin/reservations"
+          className="max-h-[20rem] tb:max-h-none"
+        >
+          {aPreparer.length === 0 ? (
+            <PanneauVide icone={<CalendarCheck2 className="text-emerald-400" />} texte="Aucune réservation à sortir aujourd'hui." />
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {aPreparer.map((r) => (
+                <li key={r.id}>
+                  <button
+                    type="button"
+                    className="w-full px-4 py-2 text-left text-sm hover:bg-brand-50 focus-visible:bg-brand-50 focus-visible:outline-none"
+                    onClick={() => navigate(`/magasin/reservations?ouvrir=${r.id}`)}
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="font-medium text-brand-800">{r.numero}</span>
+                      <span className="chiffres shrink-0 text-xs font-semibold text-slate-600">{formatDateHeure(r.date_debut)}</span>
+                    </div>
+                    <div className="truncate text-xs text-slate-500">
+                      <span className="text-slate-700">{r.emprunteur_nom}</span> · {r.nb_lignes} matériel(s) · {r.motif}
                     </div>
                   </button>
                 </li>

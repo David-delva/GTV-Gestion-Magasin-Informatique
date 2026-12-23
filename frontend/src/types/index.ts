@@ -14,6 +14,7 @@ export type Permission =
   | "magasin.mouvements"
   | "magasin.emprunteurs"
   | "magasin.inventaire"
+  | "magasin.reservations"
   | "magasin.administration"
   | "informatique.lecture"
   | "informatique.exports"
@@ -53,6 +54,16 @@ export type EntreeJournal = G.MagasinJournalOut;
 export type ActionJournal = G.MagasinActionJournal;
 export type InventaireDetail = G.MagasinInventaireDetail;
 export type ScanInventaire = G.ScanInventaireOut;
+export type Reservation = G.ReservationOut;
+export type ReservationPayload = G.ReservationIn;
+export type StatutReservation = G.ReservationOut["statut_calcule"];
+export type Disponibilite = G.DisponibiliteOut;
+export type Planning = G.PlanningOut;
+export type BarrePlanning = G.PlanningBarre;
+export type ResultatHonorer = G.HonorerOut;
+export type ResultatRecherche = G.RechercheOut;
+export type ElementRecherche = G.Resultat;
+export type ActionMasseResultat = G.ActionMasseOut;
 
 // ---------- Informatique ----------
 export type EtatEquipement = G.EquipementOut["etat"];

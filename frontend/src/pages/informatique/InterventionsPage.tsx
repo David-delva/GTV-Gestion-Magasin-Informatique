@@ -1,15 +1,17 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus, Search, Wrench } from "lucide-react";
 import { interventionsApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { EnTeteTriable } from "@/components/TableauAvance";
 import { BadgePriorite, BadgeStatutIntervention } from "@/components/Badges";
 import { BoutonsExport } from "@/components/BoutonsExport";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
 import { NouvelleIntervention } from "@/components/informatique/NouvelleIntervention";
 import { Pagination } from "@/components/Pagination";
+import { useTri } from "@/lib/tri";
 import { formatDate, LIBELLES_PRIORITE, LIBELLES_STATUT_INTERVENTION, LIBELLES_TYPE_INTERVENTION } from "@/lib/format";
 import { useDebounce } from "@/lib/useDebounce";
 import type { PrioriteIntervention, StatutIntervention, TypeIntervention } from "@/types";
@@ -25,12 +27,13 @@ export function InterventionsPage() {
   const [priorite, setPriorite] = useState<PrioriteIntervention | "">("");
   const [type, setType] = useState<TypeIntervention | "">("");
   const [page, setPage] = useState(1);
+  const tri = useTri(useCallback(() => setPage(1), []));
   const [nouvelle, setNouvelle] = useState(false);
 
   useEffect(() => setPage(1), [q, statut, priorite, type]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["info-interventions", q, statut, priorite, type, page],
+    queryKey: ["info-interventions", q, statut, priorite, type, page, tri.valeur],
     queryFn: () =>
       interventionsApi.lister({
         q,
@@ -38,6 +41,7 @@ export function InterventionsPage() {
         ouvertes: statut === "ouvertes" ? true : undefined,
         priorite,
         type,
+        tri: tri.valeur,
         page,
         page_size: PAGE_SIZE,
       }),
@@ -109,13 +113,13 @@ export function InterventionsPage() {
               <table className="table-base">
                 <thead>
                   <tr>
-                    <th>N°</th>
-                    <th>Équipement</th>
-                    <th>Type</th>
+                    <EnTeteTriable champ="numero" tri={tri}>N°</EnTeteTriable>
+                    <EnTeteTriable champ="equipement" tri={tri}>Équipement</EnTeteTriable>
+                    <EnTeteTriable champ="type" tri={tri}>Type</EnTeteTriable>
                     <th>Description</th>
-                    <th>Demande</th>
-                    <th>Priorité</th>
-                    <th>Statut</th>
+                    <EnTeteTriable champ="date_demande" tri={tri}>Demande</EnTeteTriable>
+                    <EnTeteTriable champ="priorite" tri={tri}>Priorité</EnTeteTriable>
+                    <EnTeteTriable champ="statut" tri={tri}>Statut</EnTeteTriable>
                   </tr>
                 </thead>
                 <tbody>

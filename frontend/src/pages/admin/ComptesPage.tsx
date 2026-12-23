@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,12 +8,14 @@ import { KeyRound, Pencil, Plus, Power, Search, ShieldCheck, UserCog } from "luc
 import { comptesApi } from "@/api/endpoints";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { EnTeteTriable } from "@/components/TableauAvance";
 import { BadgeActif, BadgeRole } from "@/components/Badges";
 import { Champ } from "@/components/Champ";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
 import { ConfirmDialog, Modal } from "@/components/Modal";
 import { Pagination } from "@/components/Pagination";
 import { useToast } from "@/components/Toast";
+import { useTri } from "@/lib/tri";
 import { formatDateHeure } from "@/lib/format";
 import { AIDE_MOT_DE_PASSE, nouveauMotDePasse } from "@/lib/motDePasse";
 import { useDebounce } from "@/lib/useDebounce";
@@ -180,10 +183,13 @@ export function ComptesPage() {
   const { user } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [saisie, setSaisie] = useState("");
+  const [paramsUrl] = useSearchParams();
+  // Recherche reçue de la palette Ctrl+K (?q=)
+  const [saisie, setSaisie] = useState(() => paramsUrl.get("q") ?? "");
   const q = useDebounce(saisie, 300);
   const [filtreActif, setFiltreActif] = useState<"" | "1" | "0">("");
   const [page, setPage] = useState(1);
+  const tri = useTri(useCallback(() => setPage(1), []));
   const [formulaire, setFormulaire] = useState<{ ouvert: boolean; cible?: Compte }>({ ouvert: false });
   const [cibleStatut, setCibleStatut] = useState<Compte | null>(null);
   const [cibleMdp, setCibleMdp] = useState<Compte | null>(null);
@@ -191,9 +197,9 @@ export function ComptesPage() {
   useEffect(() => setPage(1), [q, filtreActif]);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["comptes", q, filtreActif, page],
+    queryKey: ["comptes", q, filtreActif, page, tri.valeur],
     queryFn: () =>
-      comptesApi.lister({ q, page, page_size: 20, actif: filtreActif === "" ? undefined : filtreActif === "1" }),
+      comptesApi.lister({ q, tri: tri.valeur, page, page_size: 20, actif: filtreActif === "" ? undefined : filtreActif === "1" }),
     placeholderData: keepPreviousData,
   });
   const matrice = useQuery({ queryKey: ["matrice-roles"], queryFn: comptesApi.matrice, staleTime: Infinity });
@@ -297,10 +303,10 @@ export function ComptesPage() {
               <table className="table-base">
                 <thead>
                   <tr>
-                    <th>Nom</th>
+                    <EnTeteTriable champ="nom_complet" tri={tri}>Nom</EnTeteTriable>
                     <th>Droits</th>
-                    <th>Dernière connexion</th>
-                    <th>Statut</th>
+                    <EnTeteTriable champ="derniere_connexion" tri={tri}>Dernière connexion</EnTeteTriable>
+                    <EnTeteTriable champ="actif" tri={tri}>Statut</EnTeteTriable>
                     <th />
                   </tr>
                 </thead>

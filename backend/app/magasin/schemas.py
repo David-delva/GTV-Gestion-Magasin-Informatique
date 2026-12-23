@@ -377,3 +377,147 @@ class RapportOut(BaseModel):
     top_materiels: list[TopMateriel]
     top_emprunteurs: list[TopEmprunteur]
     par_categorie: list[CategorieSorties]
+
+
+# ---------- Réservations ----------
+StatutReservation = Literal["confirmee", "honoree", "annulee", "non_honoree"]
+
+
+class ReservationIn(BaseModel):
+    emprunteur_id: int
+    motif: str = Field(min_length=1, max_length=500)
+    date_debut: datetime
+    date_fin: datetime
+    materiel_ids: list[int] = Field(min_length=1, max_length=100)
+    remarque: str | None = None
+
+    @field_validator("motif")
+    @classmethod
+    def _motif(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Le motif de la réservation est obligatoire.")
+        return v
+
+    @field_validator("remarque")
+    @classmethod
+    def _remarque(cls, v: str | None) -> str | None:
+        return _nettoyer(v)
+
+    @field_validator("materiel_ids")
+    @classmethod
+    def _sans_doublon(cls, v: list[int]) -> list[int]:
+        return list(dict.fromkeys(v))
+
+
+class DisponibiliteIn(BaseModel):
+    materiel_ids: list[int] = Field(min_length=1, max_length=100)
+    date_debut: datetime
+    date_fin: datetime
+    # Réservation en cours de modification : ses propres lignes ne sont pas un conflit
+    exclure_reservation_id: int | None = None
+
+
+class DisponibiliteOut(BaseModel):
+    materiel_id: int
+    reference: str
+    designation: str
+    # libre : réservable ; avertissement : réservable mais à surveiller ; conflit / indisponible : refusé
+    statut: Literal["libre", "avertissement", "conflit", "indisponible"]
+    message: str | None = None
+
+
+class AnnulationReservationIn(BaseModel):
+    motif: str | None = Field(default=None, max_length=500)
+
+
+class HonorerIn(BaseModel):
+    etat_sortie: EtatSortie = "bon"
+    # Vide : tous les matériels pas encore sortis
+    materiel_ids: list[int] | None = None
+
+
+class ReservationLigneOut(BaseModel):
+    id: int
+    materiel_id: int
+    reference: str
+    designation: str
+    categorie: str | None
+    emplacement: str | None
+    etat: str
+    code_barre: str | None
+    mouvement_id: int | None
+
+
+class ReservationOut(BaseModel):
+    id: int
+    numero: str
+    emprunteur_id: int
+    emprunteur_nom: str
+    emprunteur_service: str | None
+    emprunteur_telephone: str | None
+    motif: str
+    date_debut: datetime
+    date_fin: datetime
+    statut: Literal["confirmee", "honoree", "annulee"]
+    # Statut affiché : « non_honoree » si confirmée, rien de sorti et début dépassé de 24 h
+    statut_calcule: StatutReservation
+    remarque: str | None
+    cree_par: str | None
+    created_at: datetime
+    annulee_par: str | None
+    motif_annulation: str | None
+    lignes: list[ReservationLigneOut]
+    nb_lignes: int
+    nb_sorties: int
+    avertissements: list[str] = []
+
+
+class ErreurLigne(BaseModel):
+    materiel_id: int
+    reference: str
+    message: str
+
+
+class HonorerOut(BaseModel):
+    reservation: ReservationOut
+    mouvements: list[int]
+    erreurs: list[ErreurLigne]
+
+
+class PlanningMateriel(BaseModel):
+    id: int
+    reference: str
+    designation: str
+    categorie: str | None
+    etat: str
+
+
+class PlanningBarre(BaseModel):
+    type: Literal["reservation", "pret"]
+    materiel_id: int
+    debut: datetime
+    fin: datetime
+    libelle: str
+    detail: str | None = None
+    reservation_id: int | None = None
+    mouvement_id: int | None = None
+    statut: str
+    en_retard: bool = False
+
+
+class PlanningOut(BaseModel):
+    du: date
+    au: date
+    materiels: list[PlanningMateriel]
+    barres: list[PlanningBarre]
+    total_materiels: int
+
+
+# ---------- Actions en masse ----------
+class ActionMasseMaterielIn(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+    action: Literal["etat", "emplacement", "categorie"]
+    # etat : disponible / en_reparation / hors_service ; emplacement : texte (vide = effacer) ;
+    # categorie : identifiant (vide = sans catégorie)
+    valeur: str | int | None = None

@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
 import { FileText } from "lucide-react";
 import { BadgeMouvement } from "@/components/Badges";
+import { EnTeteTriable } from "@/components/TableauAvance";
 import { formatDateHeure, libelleEtatRetour } from "@/lib/format";
+import type { Tri } from "@/lib/tri";
 import type { Mouvement } from "@/types";
 
 interface Props {
@@ -12,20 +14,30 @@ interface Props {
   onBon?: (m: Mouvement) => void;
   /** Version tableau de bord : sans motif ni retour effectif. */
   compact?: boolean;
+  /** Tri par colonne (liste complète des mouvements) */
+  tri?: Tri;
 }
 
-export function TableMouvements({ mouvements, afficherMateriel = true, peutRetourner = false, onBon, compact = false }: Props) {
+export function TableMouvements({ mouvements, afficherMateriel = true, peutRetourner = false, onBon, compact = false, tri }: Props) {
   const colonneActions = peutRetourner || onBon !== undefined;
+  const entete = (champ: string, libelle: string) =>
+    tri ? (
+      <EnTeteTriable champ={champ} tri={tri}>
+        {libelle}
+      </EnTeteTriable>
+    ) : (
+      <th>{libelle}</th>
+    );
   return (
     <div className="overflow-x-auto">
       <table className={`table-base ${compact ? "[&_td]:!px-3 [&_th]:!px-3" : ""}`}>
         <thead>
           <tr>
-            <th>{compact ? "Sortie / retour prévu" : "Sortie"}</th>
-            {afficherMateriel && <th>Matériel</th>}
-            <th>Emprunteur</th>
-            {!compact && <th>Motif</th>}
-            {!compact && <th>Retour</th>}
+            {entete("date_mouvement", compact ? "Sortie / retour prévu" : "Sortie")}
+            {afficherMateriel && entete("materiel", "Matériel")}
+            {entete("emprunteur", "Emprunteur")}
+            {!compact && entete("motif", "Motif")}
+            {!compact && entete("date_retour_prevue", "Retour")}
             <th>Statut</th>
             {colonneActions && <th />}
           </tr>

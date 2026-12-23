@@ -24,6 +24,7 @@ from app.informatique.schemas import (
 )
 from app.informatique.services import affectations, equipements, mouvements
 from app.informatique.services.journal import journaliser
+from app.core.commun import appliquer_tri
 
 
 def _duree(i: Intervention) -> float | None:
@@ -51,10 +52,24 @@ def get(db: Session, intervention_id: int) -> Intervention:
     return i
 
 
+COLONNES_TRI = {
+    "numero": Intervention.numero,
+    "date_demande": Intervention.date_demande,
+    "statut": Intervention.statut,
+    "priorite": Intervention.priorite,
+    "type": Intervention.type,
+    "equipement": Equipement.identifiant,
+    "technicien": func.lower(Intervention.technicien_nom),
+    "demandeur": func.lower(Intervention.demandeur),
+    "cout": Intervention.cout,
+}
+
+
 def lister(
     db: Session, *, statut: str | None = None, ouvertes: bool | None = None, equipement_id: int | None = None,
     type_: str | None = None, priorite: str | None = None, q: str | None = None,
-    date_debut: date | None = None, date_fin: date | None = None, page: int = 1, page_size: int = 50,
+    date_debut: date | None = None, date_fin: date | None = None, tri: str | None = None, page: int = 1,
+    page_size: int = 50,
 ) -> tuple[list[InterventionOut], int, int, int]:
     requete = select(Intervention).join(Equipement, Intervention.equipement_id == Equipement.id)
     if statut:
@@ -80,7 +95,8 @@ def lister(
             func.lower(Equipement.identifiant).like(motif), func.lower(Intervention.demandeur).like(motif),
             func.lower(Intervention.technicien_nom).like(motif),
         ))
-    requete = requete.order_by(Intervention.date_demande.desc(), Intervention.id.desc())
+    requete = appliquer_tri(requete.order_by(Intervention.date_demande.desc(), Intervention.id.desc()), tri,
+                            COLONNES_TRI)
     items, total, page, page_size = paginer(db, requete, page, page_size)
     return [vers_out(i) for i in items], total, page, page_size
 

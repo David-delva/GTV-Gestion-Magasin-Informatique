@@ -177,6 +177,7 @@ def create_app() -> FastAPI:
         journal,
         materiels,
         mouvements,
+        reservations,
         stats,
     )
 
@@ -184,7 +185,8 @@ def create_app() -> FastAPI:
     app.include_router(a_propos.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(comptes.router, prefix="/api")
-    for module in (categories, materiels, images, mouvements, emprunteurs, stats, journal, exports, inventaires):
+    for module in (categories, materiels, images, mouvements, reservations, emprunteurs, stats, journal, exports,
+                   inventaires):
         app.include_router(module.router, prefix="/api/magasin")
     from app.admin.routers import tous as admin_tous
     from app.informatique.routers import tous as informatique_tous

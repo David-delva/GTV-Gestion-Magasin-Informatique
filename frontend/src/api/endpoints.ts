@@ -2,6 +2,7 @@ import { api } from "./client";
 import type {
   APropos,
   ActionJournal,
+  ActionMasseResultat,
   AuthActionJournal,
   Categorie,
   CategoriePayload,
@@ -10,6 +11,7 @@ import type {
   CompteCreate,
   CompteUpdate,
   Dashboard,
+  Disponibilite,
   Emprunteur,
   EmprunteurPayload,
   EmprunteurUpdate,
@@ -30,10 +32,15 @@ import type {
   Moi,
   Mouvement,
   Page,
+  Planning,
   ParametresIn,
   ParametresOut,
   Rapport,
   RapportImport,
+  Reservation,
+  ReservationPayload,
+  ResultatHonorer,
+  ResultatRecherche,
   ResultatRestauration,
   RetourPayload,
   Sauvegarde,
@@ -107,6 +114,7 @@ export interface FiltresMateriels {
   q?: string;
   categorie_id?: number | null;
   etat?: EtatMateriel | "";
+  tri?: string;
   page?: number;
   page_size?: number;
 }
@@ -130,6 +138,8 @@ export const materielsApi = {
   supprimer: async (id: number) => {
     await api.delete(`/magasin/materiels/${id}`);
   },
+  actionsMasse: async (ids: number[], action: "etat" | "emplacement" | "categorie", valeur: string | number | null) =>
+    (await api.post<ActionMasseResultat>("/magasin/materiels/actions-masse", { ids, action, valeur })).data,
 };
 
 export interface FiltresMouvements {
@@ -139,6 +149,7 @@ export interface FiltresMouvements {
   en_retard?: boolean;
   date_debut?: string;
   date_fin?: string;
+  tri?: string;
   page?: number;
   page_size?: number;
 }
@@ -157,6 +168,7 @@ export const mouvementsApi = {
 export interface FiltresEmprunteurs {
   actif?: boolean;
   q?: string;
+  tri?: string;
   page?: number;
   page_size?: number;
 }
@@ -235,7 +247,7 @@ export const inventairesApi = {
 
 // ======================================================================= Administration
 export const comptesApi = {
-  lister: async (f: { q?: string; actif?: boolean; page?: number; page_size?: number }) =>
+  lister: async (f: { q?: string; actif?: boolean; tri?: string; page?: number; page_size?: number }) =>
     (await api.get<Page<Compte>>("/admin/comptes", { params: nettoyer({ ...f }) })).data,
   creer: async (data: CompteCreate) => (await api.post<Compte>("/admin/comptes", data)).data,
   modifier: async (id: number, data: CompteUpdate) => (await api.put<Compte>(`/admin/comptes/${id}`, data)).data,
@@ -305,4 +317,50 @@ export const aProposApi = {
 
 export const devApi = {
   seedDemo: async () => (await api.post<{ detail: string }>("/dev/seed-demo")).data,
+};
+
+// ======================================================================= Réservations (v2)
+export interface FiltresReservations {
+  statut?: string;
+  emprunteur_id?: number | null;
+  materiel_id?: number | null;
+  du?: string;
+  au?: string;
+  q?: string;
+  a_venir?: boolean;
+  tri?: string;
+  page?: number;
+  page_size?: number;
+}
+
+export const reservationsApi = {
+  lister: async (f: FiltresReservations) =>
+    (await api.get<Page<Reservation>>("/magasin/reservations", { params: nettoyer({ ...f }) })).data,
+  detail: async (id: number) => (await api.get<Reservation>(`/magasin/reservations/${id}`)).data,
+  aPreparer: async () => (await api.get<Reservation[]>("/magasin/reservations/a-preparer")).data,
+  compteurs: async () =>
+    (await api.get<{ a_preparer: number; non_honorees: number; a_venir: number }>("/magasin/reservations/compteurs")).data,
+  planning: async (f: { du: string; au: string; categorie_id?: number | null; q?: string; occupes_seulement?: boolean }) =>
+    (await api.get<Planning>("/magasin/reservations/planning", { params: nettoyer({ ...f }) })).data,
+  disponibilite: async (materiel_ids: number[], date_debut: string, date_fin: string, exclure_reservation_id?: number | null) =>
+    (
+      await api.post<Disponibilite[]>("/magasin/reservations/disponibilite", {
+        materiel_ids,
+        date_debut,
+        date_fin,
+        exclure_reservation_id: exclure_reservation_id ?? null,
+      })
+    ).data,
+  creer: async (data: ReservationPayload) => (await api.post<Reservation>("/magasin/reservations", data)).data,
+  modifier: async (id: number, data: ReservationPayload) =>
+    (await api.put<Reservation>(`/magasin/reservations/${id}`, data)).data,
+  annuler: async (id: number, motif?: string) =>
+    (await api.post<Reservation>(`/magasin/reservations/${id}/annuler`, { motif: motif || null })).data,
+  honorer: async (id: number) => (await api.post<ResultatHonorer>(`/magasin/reservations/${id}/honorer`, {})).data,
+};
+
+// ======================================================================= Recherche globale (Ctrl+K)
+export const rechercheApi = {
+  chercher: async (q: string, signal?: AbortSignal) =>
+    (await api.get<ResultatRecherche>("/recherche", { params: { q }, signal })).data,
 };

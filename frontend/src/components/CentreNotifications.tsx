@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlarmClock, Bell, BellOff, CalendarClock, ChevronRight, KeyRound, Wrench } from "lucide-react";
+import { reservationsApi } from "@/api/endpoints";
 import { statsInfoApi } from "@/api/informatique";
 import { useAuth } from "@/auth/AuthContext";
 import { INTERVALLE_RETARDS_MS, useRetards } from "@/components/AlerteRetards";
@@ -28,8 +29,34 @@ function useAlertes(): Alerte[] {
     enabled: peut("informatique.lecture"),
     refetchInterval: INTERVALLE_RETARDS_MS,
   });
+  const { data: reservations } = useQuery({
+    queryKey: ["reservations", "compteurs"],
+    queryFn: reservationsApi.compteurs,
+    enabled: peut("magasin.lecture"),
+    refetchInterval: INTERVALLE_RETARDS_MS,
+  });
   const alertes: Alerte[] = [];
   const nbRetards = retards?.length ?? 0;
+  if (reservations && reservations.a_preparer > 0) {
+    alertes.push({
+      cle: "magasin-reservations-jour",
+      critique: false,
+      titre: `${reservations.a_preparer} ${pluriel(reservations.a_preparer, "réservation à préparer", "réservations à préparer")} aujourd'hui`,
+      detail: "Matériel à sortir pour les équipes",
+      lien: "/magasin/reservations",
+      icone: <CalendarClock className="h-4 w-4" />,
+    });
+  }
+  if (reservations && reservations.non_honorees > 0) {
+    alertes.push({
+      cle: "magasin-reservations-non-honorees",
+      critique: false,
+      titre: `${reservations.non_honorees} ${pluriel(reservations.non_honorees, "réservation non honorée", "réservations non honorées")}`,
+      detail: "Matériel bloqué mais jamais sorti : annulez ou sortez-le",
+      lien: "/magasin/reservations?statut=non_honoree",
+      icone: <CalendarClock className="h-4 w-4" />,
+    });
+  }
   if (nbRetards > 0) {
     alertes.push({
       cle: "magasin-retards",

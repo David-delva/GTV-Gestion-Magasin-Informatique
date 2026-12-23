@@ -14,6 +14,7 @@ from app.core.errors import ErreurMetier, Introuvable
 from app.core.journal import Operateur, differences
 from app.core.permissions import SECTEURS, permissions_de
 from app.core.security import hash_password, verify_password
+from app.core.commun import appliquer_tri
 
 MESSAGE_LOGIN = "Identifiants invalides ou compte non autorisé."
 
@@ -116,8 +117,19 @@ def _libelle_roles(super_admin: bool, roles: dict[str, str]) -> str:
     return ", ".join(morceaux) or "aucun"
 
 
+COLONNES_TRI = {
+    "nom_complet": func.lower(Compte.nom_complet),
+    "email": func.lower(Compte.email),
+    "service": func.lower(Compte.service),
+    "actif": Compte.actif,
+    "derniere_connexion": Compte.derniere_connexion,
+    "cree_le": Compte.cree_le,
+}
+
+
 def lister(
-    db: Session, *, q: str | None = None, actif: bool | None = None, page: int = 1, page_size: int = 50
+    db: Session, *, q: str | None = None, actif: bool | None = None, tri: str | None = None, page: int = 1,
+    page_size: int = 50,
 ) -> tuple[list[CompteOut], int, int, int]:
     requete = select(Compte)
     if actif is not None:
@@ -129,7 +141,7 @@ def lister(
             func.lower(Compte.email).like(motif),
             func.lower(Compte.service).like(motif),
         ))
-    requete = requete.order_by(Compte.nom_complet.asc(), Compte.id.asc())
+    requete = appliquer_tri(requete.order_by(Compte.nom_complet.asc(), Compte.id.asc()), tri, COLONNES_TRI)
     items, total, page, page_size = paginer(db, requete, page, page_size)
     return [vers_out(c) for c in items], total, page, page_size
 

@@ -32,6 +32,7 @@ PERMISSIONS: dict[str, str] = {
     "magasin.gestion": "Créer et modifier le matériel, les catégories, les photos et les codes-barres",
     "magasin.mouvements": "Enregistrer les sorties et les retours",
     "magasin.emprunteurs": "Créer et modifier les emprunteurs",
+    "magasin.reservations": "Créer, modifier, annuler et honorer les réservations de matériel",
     "magasin.inventaire": "Mener un inventaire du Magasin (démarrer, scanner, clôturer)",
     "magasin.administration": "Supprimer du matériel ou une catégorie, consulter le journal du Magasin",
     # Informatique
@@ -55,7 +56,7 @@ MATRICE: dict[str, dict[str, frozenset[str]]] = {
         "admin_magasin": frozenset(p for p in PERMISSIONS if p.startswith("magasin.")),
         "magasinier": frozenset({
             "magasin.lecture", "magasin.exports", "magasin.gestion", "magasin.mouvements",
-            "magasin.emprunteurs", "magasin.inventaire",
+            "magasin.emprunteurs", "magasin.inventaire", "magasin.reservations",
         }),
         "chef_magasin": frozenset({"magasin.lecture", "magasin.exports"}),
         "consultation": frozenset({"magasin.lecture"}),
