@@ -1,0 +1,11 @@
+# Fichiers binaires : jamais de conversion des fins de ligne (sinon corrompus au checkout sous Windows)
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.xlsx binary
+*.zip binary
+*.db binary
+*.woff binary
+*.woff2 binary
