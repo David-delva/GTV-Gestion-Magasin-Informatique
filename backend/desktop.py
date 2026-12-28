@@ -296,6 +296,67 @@ def afficher_page_erreur(problemes: list[str]) -> None:
 
 
 # ---------------------------------------------------------------- journalisation
+class JournalTournant(RotatingFileHandler):
+    """RotatingFileHandler qui ne fait jamais planter l'application si la rotation échoue."""
+
+    def doRollover(self) -> None:  # noqa: N802 (nom imposé par logging)
+        try:
+            super().doRollover()
+        except OSError:
+            # Fichier verrouillé (antivirus, autre lecteur) : on continue dans le fichier courant.
+            if self.stream is None:
+                try:
+                    self.stream = self._open()
+                except OSError:
+                    pass
+
+
+def _reparer_droits(chemin: Path) -> None:
+    """Remet le fichier en héritage des droits du dossier ; à défaut, le supprime (simple journal)."""
+    if sys.platform == "win32":
+        import subprocess
+
+        try:
+            subprocess.run(
+                ["icacls", str(chemin), "/reset", "/Q"], capture_output=True, timeout=30,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+    try:
+        with open(chemin, "a", encoding="utf-8"):
+            return
+    except OSError:
+        pass
+    try:
+        chemin.unlink()
+    except OSError:
+        pass
+
+
+def ouvrir_journal(chemin: Path) -> tuple[RotatingFileHandler | None, Path]:
+    """Ouvre le journal sans jamais lever : réparation, puis fichier de repli, puis rien."""
+
+    def ouvrir(p: Path) -> RotatingFileHandler:
+        return JournalTournant(p, maxBytes=1_000_000, backupCount=5, encoding="utf-8")
+
+    try:
+        return ouvrir(chemin), chemin
+    except PermissionError:
+        _reparer_droits(chemin)
+        try:
+            return ouvrir(chemin), chemin
+        except OSError:
+            pass
+    except OSError:
+        pass
+    repli = chemin.with_name(f"{chemin.stem}-{os.getpid()}{chemin.suffix}")
+    try:
+        return ouvrir(repli), repli
+    except OSError:
+        return None, chemin
+
+
 def configurer_logs() -> Path:
     from app.config import dossier_logs, get_data_dir, get_log_path
 
@@ -307,7 +368,9 @@ def configurer_logs() -> Path:
         sys.stderr = sys.stderr or flux
 
     chemin = get_log_path()
-    gestionnaire = RotatingFileHandler(chemin, maxBytes=1_000_000, backupCount=5, encoding="utf-8")
+    gestionnaire, chemin = ouvrir_journal(chemin)
+    if gestionnaire is None:
+        return chemin
     gestionnaire.setFormatter(logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s"))
     racine = logging.getLogger()
     racine.setLevel(logging.INFO)

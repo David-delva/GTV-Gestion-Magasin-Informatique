@@ -7,7 +7,15 @@ from sqlalchemy.orm import Session
 
 from app.core.journal import Operateur
 from app.core.errors import ErreurMetier, Introuvable
-from app.magasin.models import Categorie, Emprunteur, Inventaire, Materiel, Mouvement
+from app.magasin.models import (
+    Categorie,
+    Emprunteur,
+    Inventaire,
+    Materiel,
+    Mouvement,
+    Reservation,
+    ReservationLigne,
+)
 from app.magasin.schemas import MaterielCreate, MaterielDetail, MaterielOut, MaterielUpdate
 from app.magasin.services import images as svc_images
 from app.magasin.services import references as refs
@@ -221,7 +229,7 @@ def modifier(db: Session, materiel_id: int, data: MaterielUpdate, operateur: Ope
 
 
 def supprimer(db: Session, materiel_id: int, operateur: Operateur | None = None) -> None:
-    """R7 : suppression interdite si historique de mouvements ou si en prêt."""
+    """R7 : suppression interdite si historique de mouvements, si en prêt ou si déjà réservé."""
     m = _get(db, materiel_id)
     if m.etat == "en_pret":
         raise ErreurMetier("Suppression impossible : ce matériel est actuellement en prêt.")
@@ -229,6 +237,19 @@ def supprimer(db: Session, materiel_id: int, operateur: Operateur | None = None)
     if nb:
         raise ErreurMetier(
             "Suppression impossible : ce matériel possède un historique de mouvements. "
+            "Passez-le plutôt à l'état « hors service »."
+        )
+    # Même annulée, une réservation garde la liste de son matériel.
+    numero = db.scalar(
+        select(Reservation.numero)
+        .join(ReservationLigne, ReservationLigne.reservation_id == Reservation.id)
+        .where(ReservationLigne.materiel_id == m.id)
+        .order_by(Reservation.id.desc())
+        .limit(1)
+    )
+    if numero:
+        raise ErreurMetier(
+            f"Suppression impossible : ce matériel figure dans la réservation {numero}. "
             "Passez-le plutôt à l'état « hors service »."
         )
     journaliser(db, operateur, "MATERIEL_SUPPRIME", "materiel", m.id, {"reference": m.reference, "designation": m.designation})

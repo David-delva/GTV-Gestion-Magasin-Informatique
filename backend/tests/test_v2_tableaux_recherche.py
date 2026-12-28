@@ -130,6 +130,17 @@ def test_recherche_code_exact_et_bon(client, magasinier, emprunteur):
         "date_retour_prevue": "2099-01-01T10:00:00+00:00"}, headers=magasinier).json()
     r = client.get(f"/api/recherche?q={bon['id']}", headers=magasinier).json()
     assert any(g["type"] == "mouvement" and g["items"][0]["id"] == bon["id"] for g in r["groupes"])
+    # Numéro tel qu'imprimé sur le bon, et ses formes courantes
+    n = bon["id"]
+    for forme in (f"S-{n:06d}", f"s-{n:06d}", f"S{n:06d}", f"S-{n}", f"{n:06d}", f"#{n}", f"BON-{n}",
+                  f"Bon n° {n}", f"bon S-{n:06d}"):
+        r = client.get("/api/recherche", params={"q": forme}, headers=magasinier).json()
+        bons = [i for g in r["groupes"] if g["type"] == "mouvement" for i in g["items"]]
+        assert [i["id"] for i in bons] == [n], forme
+        assert bons[0]["titre"] == f"Bon n° S-{n:06d} · CAM-1"
+    for autre in ("9" * 40, "²²", "S-", "SM58"):
+        r = client.get("/api/recherche", params={"q": autre}, headers=magasinier)
+        assert r.status_code == 200 and all(g["type"] != "mouvement" for g in r.json()["groupes"]), autre
     assert client.get("/api/recherche?q=a", headers=magasinier).json()["groupes"] == []
     comptes = client.get("/api/recherche?q=Paul", headers=magasinier).json()
     assert all(g["type"] != "compte" for g in comptes["groupes"])

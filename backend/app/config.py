@@ -163,6 +163,9 @@ def creer_arborescence() -> None:
         chemin_base(nom)
 
 
+VERSION_PERMISSIONS = 2
+
+
 def proteger_dossier_donnees() -> bool:
     """Restreint l'accès à la racine des données : utilisateur courant, SYSTEM et Administrateurs.
 
@@ -175,32 +178,48 @@ def proteger_dossier_donnees() -> bool:
         return False
     racine = get_data_dir()
     marqueur = dossier_config() / ".permissions"
-    if marqueur.is_file() and marqueur.read_text(encoding="utf-8").strip() == str(racine):
+    # Le contenu du marqueur porte la version de la procédure : un marqueur posé par l'ancienne
+    # procédure (qui laissait des fichiers sans aucun droit) relance la réparation.
+    attendu = f"{VERSION_PERMISSIONS}|{racine}"
+    if marqueur.is_file() and marqueur.read_text(encoding="utf-8").strip() == attendu:
         return False
     utilisateur = os.environ.get("USERNAME", "")
     domaine = os.environ.get("USERDOMAIN", "")
     if not utilisateur:
         return False
     compte = f"{domaine}\\{utilisateur}" if domaine else utilisateur
-    commande = [
-        "icacls", str(racine), "/inheritance:r",
-        "/grant:r", f"{compte}:(OI)(CI)F",
-        "/grant:r", "*S-1-5-18:(OI)(CI)F",
-        "/grant:r", "*S-1-5-32-544:(OI)(CI)F",
-        "/T", "/C", "/Q",
+    # 1. Racine seule (sans /T) : coupe l'héritage venant du profil et pose des droits héritables.
+    #    Avec /T, « /inheritance:r » s'appliquait aussi aux fichiers, où les drapeaux (OI)(CI) ne
+    #    valent rien : les fichiers se retrouvaient avec une DACL vide, inaccessibles même à
+    #    l'utilisateur (plantage au démarrage sur logs\gtvgestion.log).
+    # 2. Contenu : /reset remet chaque élément en héritage pur depuis la racine (répare aussi les
+    #    fichiers abîmés par l'ancienne procédure).
+    commandes = [
+        [
+            "icacls", str(racine), "/inheritance:r",
+            "/grant:r", f"{compte}:(OI)(CI)F",
+            "/grant:r", "*S-1-5-18:(OI)(CI)F",
+            "/grant:r", "*S-1-5-32-544:(OI)(CI)F",
+            "/Q",
+        ],
+        ["icacls", str(racine / "*"), "/reset", "/T", "/C", "/Q"],
     ]
-    try:
-        resultat = subprocess.run(
-            commande, capture_output=True, text=True, timeout=120,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except (OSError, subprocess.SubprocessError):
-        logger.exception("Impossible d'appliquer les permissions Windows sur %s.", racine)
-        return False
-    if resultat.returncode != 0:
-        logger.warning("icacls a échoué (%s) : %s", resultat.returncode, resultat.stderr.strip())
-        return False
-    marqueur.write_text(str(racine), encoding="utf-8")
+    for commande in commandes:
+        try:
+            resultat = subprocess.run(
+                commande, capture_output=True, text=True, timeout=120,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.SubprocessError):
+            logger.exception("Impossible d'appliquer les permissions Windows sur %s.", racine)
+            return False
+        if resultat.returncode != 0:
+            logger.warning(
+                "icacls a échoué (%s) : %s %s", resultat.returncode,
+                resultat.stdout.strip(), resultat.stderr.strip(),
+            )
+            return False
+    marqueur.write_text(attendu, encoding="utf-8")
     logger.info("Permissions Windows restreintes sur %s.", racine)
     return True
 

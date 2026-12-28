@@ -288,8 +288,8 @@ export function MaterielDetailPage() {
         enCours={suppression.isPending}
         message={
           <>
-            Le matériel <strong>{m.reference}</strong> sera supprimé définitivement. Un matériel ayant un historique de
-            prêts ne peut pas être supprimé : passez-le plutôt « hors service ».
+            Le matériel <strong>{m.reference}</strong> sera supprimé définitivement. Un matériel déjà prêté ou réservé ne
+            peut pas être supprimé : passez-le plutôt « hors service ».
           </>
         }
         onAnnuler={() => setConfirmSuppr(false)}

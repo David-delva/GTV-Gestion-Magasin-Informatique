@@ -55,7 +55,11 @@ function versValeurs(m?: Materiel): Valeurs {
 }
 
 export function MaterielForm({ initial, libelleValider, onValider, onAnnuler, extra }: Props) {
-  const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: categoriesApi.lister });
+  const { data: categories } = useQuery({ queryKey: ["categories"], queryFn: categoriesApi.lister });
+  // La liste arrive après l'ouverture du formulaire : la catégorie actuelle doit déjà figurer dans les choix.
+  // Sinon le champ affiche « Aucune » et cette valeur est enregistrée dès qu'on passe dessus.
+  const choixCategories =
+    categories ?? (initial?.categorie_id ? [{ id: initial.categorie_id, nom: initial.categorie_nom ?? "…" }] : []);
   const enPret = initial?.etat === "en_pret";
   const creation = !initial;
   const {
@@ -129,7 +133,7 @@ export function MaterielForm({ initial, libelleValider, onValider, onAnnuler, ex
         <Champ label="Catégorie">
           <select className="input" {...register("categorie_id")}>
             <option value="">Aucune</option>
-            {categories.map((c) => (
+            {choixCategories.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nom}
               </option>

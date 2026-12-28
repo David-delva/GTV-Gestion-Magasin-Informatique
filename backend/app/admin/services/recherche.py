@@ -2,6 +2,7 @@
 logiciels, comptes. Chaque groupe n'est cherché que si le compte a le droit de le consulter."""
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -13,6 +14,8 @@ from app.core.deps import CompteCourant
 
 PAR_GROUPE = 5
 LONGUEUR_MIN = 2
+# Numéro d'un bon : tel qu'imprimé (S-000147), ou seulement 147, #147, « Bon n° 147 », BON-147
+NUMERO_BON = re.compile(r"(?:bon\s*)?(?:n°\s*|#\s*)?(?:s\s*-?\s*|-\s*)?(\d{1,9})", re.IGNORECASE)
 
 
 class Resultat(BaseModel):
@@ -80,12 +83,12 @@ def _magasin(db: Session, q: str) -> tuple[list[Groupe], Resultat | None]:
         Resultat(type="emprunteur", id=x.id, titre=x.nom_complet, sous_titre=x.service,
                  badge=None if x.actif else "Désactivé") for x in emprunteurs]))
 
-    numero = q.lstrip("#").removeprefix("BON-").removeprefix("bon-").strip()
-    if numero.isdigit():
-        bon = db.get(Mouvement, int(numero))
+    numero = NUMERO_BON.fullmatch(q)
+    if numero:
+        bon = db.get(Mouvement, int(numero[1]))
         if bon is not None:
             groupes.append(Groupe(type="mouvement", libelle="Bons de sortie", items=[Resultat(
-                type="mouvement", id=bon.id, titre=f"Bon n° {bon.id} · {bon.materiel.reference}",
+                type="mouvement", id=bon.id, titre=f"Bon n° S-{bon.id:06d} · {bon.materiel.reference}",
                 sous_titre=bon.emprunteur.nom_complet,
                 badge="Rendu" if bon.date_retour_effective else "En cours")]))
 

@@ -121,8 +121,9 @@ interventions.
 
 Appuyez sur **Ctrl+K**, ou cliquez sur « Rechercher… » en haut de l'écran, depuis n'importe quel
 écran. Tapez au moins 2 caractères : matériel, emprunteurs, réservations, équipements, agents,
-interventions, logiciels et comptes s'affichent par groupe, selon vos droits. Tapez un numéro pour
-retrouver un bon de sortie. Flèches haut et bas pour choisir, Entrée pour ouvrir, Échap pour fermer.
+interventions, logiciels et comptes s'affichent par groupe, selon vos droits. Pour retrouver un bon de
+sortie, tapez son numéro : S-000147, ou seulement 147. Flèches haut et bas pour choisir, Entrée pour
+ouvrir, Échap pour fermer.
 
 Sans saisie, la palette propose vos dernières recherches et des actions rapides (nouvelle sortie,
 nouvelle réservation, planning, ajouter du matériel…).

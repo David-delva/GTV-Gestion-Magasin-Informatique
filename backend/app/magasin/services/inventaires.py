@@ -4,6 +4,8 @@ Une session d'inventaire est identifiée par `reference_session` (INV-AAAAMMJJ-H
 clôture sont tracés dans le journal d'audit (pas de table supplémentaire). Pendant la session, chaque
 scan crée une ligne `present=True` ; à la clôture, une ligne `present=False` est créée pour chaque
 matériel non pointé. Un matériel en prêt n'est pas compté comme manquant (absence attendue).
+La clôture fige aussi l'état de chaque fiche (`etat_attendu`) et les compteurs (journal) : une réparation ou
+un prêt enregistré ensuite ne change pas le résultat affiché.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from app.magasin.services.journal import journaliser
 
 MARQUE_PRET = "En prêt lors de l'inventaire"
 ETATS_DEGRADES = ("endommage", "panne")
+COMPTEURS = ("nb_attendus", "nb_presents", "nb_en_pret", "nb_manquants", "nb_ecarts")
 
 
 # ---------- Sessions (début / clôture lus dans le journal) ----------
@@ -85,11 +88,23 @@ def _ecart(etat_attendu: str, present: bool | None, etat_constate: str | None) -
     return etat_attendu == "en_pret" or (etat_attendu == "disponible" and etat_constate in ETATS_DEGRADES)
 
 
+def _etat_attendu(m: Materiel, inv: Inventaire | None) -> str:
+    """État de la fiche : celui du moment tant que l'inventaire est ouvert, celui de la clôture ensuite."""
+    if inv is None:
+        return m.etat
+    if inv.etat_attendu:
+        return inv.etat_attendu
+    if not inv.present:
+        # Clôturé avant la base v3 : seul le prêt était noté. Un manquant prêté depuis reste un manquant.
+        if inv.remarque == MARQUE_PRET:
+            return "en_pret"
+        return "disponible" if m.etat == "en_pret" else m.etat
+    return m.etat
+
+
 def _ligne(m: Materiel, inv: Inventaire | None, cloture: bool) -> LigneInventaire:
     present: bool | None = inv.present if inv is not None else (False if cloture else None)
-    etat_attendu = m.etat
-    if inv is not None and not inv.present and inv.remarque == MARQUE_PRET:
-        etat_attendu = "en_pret"
+    etat_attendu = _etat_attendu(m, inv)
     return LigneInventaire(
         materiel_id=m.id,
         reference=m.reference,
@@ -125,7 +140,7 @@ def _lignes(db: Session, ref: str, cloture: bool) -> list[LigneInventaire]:
     return sorted(lignes, key=lambda l: l.reference)
 
 
-def _compter(lignes: list[LigneInventaire], cloture: bool) -> dict[str, int]:
+def _compter(lignes: list[LigneInventaire]) -> dict[str, int]:
     presents = sum(1 for l in lignes if l.present)
     en_pret = sum(1 for l in lignes if not l.present and l.etat_attendu == "en_pret")
     return {
@@ -135,6 +150,17 @@ def _compter(lignes: list[LigneInventaire], cloture: bool) -> dict[str, int]:
         "nb_manquants": len(lignes) - presents - en_pret,
         "nb_ecarts": sum(1 for l in lignes if l.ecart),
     }
+
+
+def _compteurs_figes(cloture: Journal | None) -> dict[str, int] | None:
+    """Compteurs du jour de la clôture, notés dans le journal (None : inventaire en cours ou non lisible)."""
+    if cloture is None or not cloture.details:
+        return None
+    try:
+        charge = json.loads(cloture.details)
+        return {k: int(charge[k]) for k in COMPTEURS}
+    except (ValueError, KeyError, TypeError):
+        return None
 
 
 def _resume(debut: Journal, cloture: Journal | None, compteurs: dict[str, int]) -> InventaireResume:
@@ -150,15 +176,15 @@ def _resume(debut: Journal, cloture: Journal | None, compteurs: dict[str, int]) 
 
 def resume(db: Session, ref: str) -> InventaireResume:
     debut, cloture = _session(db, ref)
-    return _resume(debut, cloture, _compter(_lignes(db, ref, cloture is not None), cloture is not None))
+    compteurs = _compteurs_figes(cloture) or _compter(_lignes(db, ref, cloture is not None))
+    return _resume(debut, cloture, compteurs)
 
 
 def detail(db: Session, ref: str) -> InventaireDetail:
     debut, cloture = _session(db, ref)
     lignes = _lignes(db, ref, cloture is not None)
-    return InventaireDetail(
-        **_resume(debut, cloture, _compter(lignes, cloture is not None)).model_dump(), lignes=lignes
-    )
+    compteurs = _compteurs_figes(cloture) or _compter(lignes)
+    return InventaireDetail(**_resume(debut, cloture, compteurs).model_dump(), lignes=lignes)
 
 
 def lister(db: Session) -> list[InventaireResume]:
@@ -169,18 +195,7 @@ def lister(db: Session) -> list[InventaireResume]:
     for debut in debuts:
         ref = debut.entite_id or ""
         cloture = _cloture(db, ref)
-        compteurs: dict[str, int] | None = None
-        if cloture is not None and cloture.details:
-            try:
-                charge = json.loads(cloture.details)
-                compteurs = {
-                    k: int(charge[k])
-                    for k in ("nb_attendus", "nb_presents", "nb_en_pret", "nb_manquants", "nb_ecarts")
-                }
-            except (ValueError, KeyError, TypeError):
-                compteurs = None
-        if compteurs is None:
-            compteurs = _compter(_lignes(db, ref, cloture is not None), cloture is not None)
+        compteurs = _compteurs_figes(cloture) or _compter(_lignes(db, ref, cloture is not None))
         resultats.append(_resume(debut, cloture, compteurs))
     return resultats
 
@@ -246,10 +261,11 @@ def cloturer(db: Session, ref: str, operateur: Operateur) -> InventaireDetail:
     _, cloture = _session(db, ref)
     if cloture is not None:
         raise ErreurMetier("Cet inventaire est déjà clôturé.")
-    pointes = set(db.scalars(select(Inventaire.materiel_id).where(Inventaire.reference_session == ref)))
+    pointages = _pointages(db, ref)
     maintenant = utcnow()
     for m in db.scalars(select(Materiel)).unique():
-        if m.id in pointes:
+        if m.id in pointages:
+            pointages[m.id].etat_attendu = m.etat
             continue
         db.add(
             Inventaire(
@@ -257,12 +273,13 @@ def cloturer(db: Session, ref: str, operateur: Operateur) -> InventaireDetail:
                 reference_session=ref,
                 date_inventaire=maintenant,
                 present=False,
+                etat_attendu=m.etat,
                 observateur=operateur.nom_complet,
                 remarque=MARQUE_PRET if m.etat == "en_pret" else None,
             )
         )
     db.flush()
-    compteurs = _compter(_lignes(db, ref, True), True)
+    compteurs = _compter(_lignes(db, ref, True))
     journaliser(db, operateur, "INVENTAIRE_CLOTURE", "inventaire", ref, dict(compteurs))
     db.commit()
     return detail(db, ref)

@@ -78,6 +78,21 @@ def test_suppression_refusee_si_historique(client, admin, emprunteur):
     assert r.status_code == 400 and "hors service" in r.json()["detail"]
 
 
+def test_suppression_refusee_si_reserve(client, admin, emprunteur):
+    m = creer_materiel(client, admin)
+    res = client.post("/api/magasin/reservations", headers=admin, json={
+        "emprunteur_id": emprunteur.id, "motif": "Tournage", "date_debut": dans(24), "date_fin": dans(48),
+        "materiel_ids": [m["id"]]}).json()
+    r = client.delete(f"/api/magasin/materiels/{m['id']}", headers=admin)
+    assert r.status_code == 400
+    assert res["numero"] in r.json()["detail"] and "hors service" in r.json()["detail"]
+    # Une réservation annulée garde la liste de son matériel
+    r = client.post(f"/api/magasin/reservations/{res['id']}/annuler", json={"motif": "Reporté"}, headers=admin)
+    assert r.status_code == 200
+    assert client.delete(f"/api/magasin/materiels/{m['id']}", headers=admin).status_code == 400
+    assert client.get(f"/api/magasin/materiels/{m['id']}", headers=admin).status_code == 200
+
+
 def test_chef_lecture_seule_materiel(client, chef):
     assert client.get("/api/magasin/materiels", headers=chef).status_code == 200
     r = client.post("/api/magasin/materiels", json={"reference": "X", "designation": "Y"}, headers=chef)
