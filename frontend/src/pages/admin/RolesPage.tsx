@@ -26,7 +26,9 @@ export function RolesPage() {
         <div className="space-y-6">
           {SECTEURS.map(({ code, titre }) => {
             const roles = data.secteurs[code] ?? [];
-            const permissions = Object.keys(data.permissions).filter((p) => p.startsWith(`${code}.`));
+            const permissions = Object.keys(data.permissions).filter(
+              (p) => p.startsWith(`${code}.`) || roles.some((r) => r.permissions.includes(p)),
+            );
             return (
               <section key={code} className="card overflow-hidden">
                 <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-800">{titre}</h2>

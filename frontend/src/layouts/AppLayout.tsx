@@ -94,7 +94,7 @@ const SECTIONS: Section[] = [
       { to: "/admin/comptes", libelle: "Comptes", icone: i(KeyRound), permission: "admin.comptes" },
       { to: "/admin/roles", libelle: "Rôles et droits", icone: i(ShieldCheck), permission: "admin.comptes" },
       { to: "/admin/journaux", libelle: "Journaux", icone: i(ScrollText), permission: "admin.journaux" },
-      { to: "/admin/sauvegardes", libelle: "Sauvegardes", icone: i(DatabaseBackup), permission: "admin.sauvegardes" },
+      { to: "/admin/sauvegardes", libelle: "Sauvegardes", icone: i(DatabaseBackup), permission: "admin.creer_sauvegarde" },
       { to: "/admin/parametres", libelle: "Paramètres", icone: i(Settings), permission: "admin.parametres" },
     ],
   },

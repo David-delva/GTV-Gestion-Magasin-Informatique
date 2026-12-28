@@ -27,6 +27,7 @@ export type Permission =
   | "admin.comptes"
   | "admin.journaux"
   | "admin.parametres"
+  | "admin.creer_sauvegarde"
   | "admin.sauvegardes";
 
 export type Secteur = "magasin" | "informatique";

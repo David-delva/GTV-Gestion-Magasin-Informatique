@@ -48,8 +48,23 @@ def test_sauvegarde_contenu(client, admin):
     assert _noms(client, admin) == [s["nom"]]
 
 
-def test_sauvegardes_reservees_super_admin(client, magasinier, admin_magasin, technicien):
-    for h in (magasinier, admin_magasin, technicien):
+def test_admins_de_secteur_creent_sans_restaurer(client, admin, admin_magasin, admin_info):
+    for h in (admin_magasin, admin_info):
+        nom = _creer(client, h)["nom"]
+        assert nom in _noms(client, h)
+        url = f"/api/admin/sauvegardes/{nom}"
+        # L'archive contient toutes les bases : ni lecture, ni suppression, ni copie, ni restauration
+        assert client.get(url, headers=h).status_code == 403
+        assert client.delete(url, headers=h).status_code == 403
+        assert client.post(f"{url}/copier-externe", headers=h).status_code == 403
+        assert client.post(f"{url}/restaurer", json=OK, headers=h).status_code == 403
+        assert client.post("/api/admin/sauvegardes/restaurer-fichier?confirmation=RESTAURER", content=b"x",
+                           headers=h).status_code == 403
+        assert nom in _noms(client, admin)
+
+
+def test_sauvegardes_refusees_aux_autres_roles(client, magasinier, chef, technicien):
+    for h in (magasinier, chef, technicien):
         assert client.get("/api/admin/sauvegardes", headers=h).status_code == 403
         assert client.post("/api/admin/sauvegardes", headers=h).status_code == 403
 

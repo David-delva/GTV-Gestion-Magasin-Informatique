@@ -130,7 +130,7 @@ export default function App() {
           <Route path="/admin/comptes" element={<R p="admin.comptes"><ComptesPage /></R>} />
           <Route path="/admin/roles" element={<R p="admin.comptes"><RolesPage /></R>} />
           <Route path="/admin/journaux" element={<R p="admin.journaux"><JournauxPage /></R>} />
-          <Route path="/admin/sauvegardes" element={<R p="admin.sauvegardes"><SauvegardesPage /></R>} />
+          <Route path="/admin/sauvegardes" element={<R p="admin.creer_sauvegarde"><SauvegardesPage /></R>} />
           <Route path="/admin/parametres" element={<R p="admin.parametres"><ParametresPage /></R>} />
 
           <Route path="/mon-compte" element={<MonComptePage />} />

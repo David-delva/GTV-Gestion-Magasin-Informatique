@@ -47,7 +47,10 @@ export function SauvegardesPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { logout, peut } = useAuth();
+  // Sans ce droit (administrateurs de secteur) : créer et consulter seulement
+  const gestion = peut("admin.sauvegardes");
+  const parametres = peut("admin.parametres");
   const fichierRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const [cible, setCible] = useState<Cible | null>(null);
@@ -158,9 +161,11 @@ export function SauvegardesPage() {
                 e.target.value = "";
               }}
             />
-            <button type="button" className="btn-secondary" onClick={() => fichierRef.current?.click()}>
-              <FileUp className="h-4 w-4" /> Restaurer depuis un fichier
-            </button>
+            {gestion && (
+              <button type="button" className="btn-secondary" onClick={() => fichierRef.current?.click()}>
+                <FileUp className="h-4 w-4" /> Restaurer depuis un fichier
+              </button>
+            )}
             <button type="button" className="btn-primary" onClick={() => creer.mutate()} disabled={creer.isPending}>
               <Save className="h-4 w-4" /> {creer.isPending ? "Sauvegarde…" : "Sauvegarder maintenant"}
             </button>
@@ -190,9 +195,11 @@ export function SauvegardesPage() {
               {data.derniere_auto_ok === false && <span className="ml-1 text-red-600">(échec)</span>}
             </p>
             {data.derniere_auto_message && <p className="mt-1 text-xs text-slate-500">{data.derniere_auto_message}</p>}
-            <p className="mt-2 text-xs text-slate-500">
-              Fréquence et nombre d'archives conservées : <Link to="/admin/parametres" className="font-medium text-brand-700 hover:underline">Paramètres</Link>.
-            </p>
+            {parametres && (
+              <p className="mt-2 text-xs text-slate-500">
+                Fréquence et nombre d'archives conservées : <Link to="/admin/parametres" className="font-medium text-brand-700 hover:underline">Paramètres</Link>.
+              </p>
+            )}
           </div>
           <div className="card p-4 text-sm">
             <h2 className="mb-2 font-semibold text-slate-800">Copie sur un support externe</h2>
@@ -213,8 +220,15 @@ export function SauvegardesPage() {
             ) : (
               <p className="text-amber-700">
                 Aucune destination externe. Une sauvegarde restée sur ce poste ne protège pas contre une panne du
-                disque : choisissez une clé USB ou un dossier réseau dans{" "}
-                <Link to="/admin/parametres" className="font-medium text-brand-700 hover:underline">Paramètres</Link>.
+                disque.{" "}
+                {parametres ? (
+                  <>
+                    Choisissez une clé USB ou un dossier réseau dans{" "}
+                    <Link to="/admin/parametres" className="font-medium text-brand-700 hover:underline">Paramètres</Link>.
+                  </>
+                ) : (
+                  "Demandez au Super Admin de configurer une clé USB ou un dossier réseau."
+                )}
               </p>
             )}
           </div>
@@ -240,7 +254,7 @@ export function SauvegardesPage() {
                   <th>Contenu</th>
                   <th>Taille</th>
                   <th>Copie externe</th>
-                  <th />
+                  {gestion && <th />}
                 </tr>
               </thead>
               <tbody>
@@ -265,39 +279,41 @@ export function SauvegardesPage() {
                         <span className="text-slate-400">Non</span>
                       )}
                     </td>
-                    <td className="text-right">
-                      <div className="flex justify-end gap-1.5">
-                        <button type="button" className="btn-secondary btn-sm" onClick={() => exporter(s)} title="Télécharger l'archive">
-                          <Download className="h-3.5 w-3.5" /> Télécharger
-                        </button>
-                        {copie?.destination && (
+                    {gestion && (
+                      <td className="text-right">
+                        <div className="flex justify-end gap-1.5">
+                          <button type="button" className="btn-secondary btn-sm" onClick={() => exporter(s)} title="Télécharger l'archive">
+                            <Download className="h-3.5 w-3.5" /> Télécharger
+                          </button>
+                          {copie?.destination && (
+                            <button
+                              type="button"
+                              className="btn-secondary btn-sm"
+                              onClick={() => copier.mutate(s.nom)}
+                              disabled={copier.isPending}
+                              title="Copier vers la destination externe"
+                            >
+                              <HardDriveUpload className="h-3.5 w-3.5" /> Copier
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn-secondary btn-sm"
-                            onClick={() => copier.mutate(s.nom)}
-                            disabled={copier.isPending}
-                            title="Copier vers la destination externe"
+                            onClick={() => setCible({ type: "sauvegarde", sauvegarde: s })}
                           >
-                            <HardDriveUpload className="h-3.5 w-3.5" /> Copier
+                            <RotateCcw className="h-3.5 w-3.5" /> Restaurer
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          className="btn-secondary btn-sm"
-                          onClick={() => setCible({ type: "sauvegarde", sauvegarde: s })}
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" /> Restaurer
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-ghost btn-sm text-red-600"
-                          onClick={() => setASupprimer(s)}
-                          aria-label={`Supprimer ${s.nom}`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
+                          <button
+                            type="button"
+                            className="btn-ghost btn-sm text-red-600"
+                            onClick={() => setASupprimer(s)}
+                            aria-label={`Supprimer ${s.nom}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -306,7 +322,7 @@ export function SauvegardesPage() {
         )}
       </div>
 
-      {magasinVide && (
+      {gestion && magasinVide && (
         <div className="card mt-6 p-4 text-sm">
           <h2 className="mb-1 flex items-center gap-2 font-semibold text-slate-800">
             <PackageOpen className="h-4 w-4" /> Reprendre les données de GTV Stock 1.1.0

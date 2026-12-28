@@ -48,12 +48,17 @@ PERMISSIONS: dict[str, str] = {
     "admin.comptes": "Créer, modifier, désactiver les comptes et attribuer les rôles",
     "admin.journaux": "Consulter les journaux d'activité et les événements de sécurité",
     "admin.parametres": "Modifier les paramètres de l'application",
-    "admin.sauvegardes": "Sauvegarder, restaurer et importer des données",
+    "admin.creer_sauvegarde": "Créer une sauvegarde et consulter la liste des sauvegardes",
+    "admin.sauvegardes": "Restaurer, télécharger, copier, supprimer des sauvegardes et importer des données",
 }
+
+# Les administrateurs de secteur peuvent lancer une sauvegarde, sans plus : une archive contient les
+# trois bases (comptes compris), donc la télécharger ou la restaurer reste réservé au Super Admin.
+SAUVEGARDE_SECTEUR = frozenset({"admin.creer_sauvegarde"})
 
 MATRICE: dict[str, dict[str, frozenset[str]]] = {
     "magasin": {
-        "admin_magasin": frozenset(p for p in PERMISSIONS if p.startswith("magasin.")),
+        "admin_magasin": frozenset(p for p in PERMISSIONS if p.startswith("magasin.")) | SAUVEGARDE_SECTEUR,
         "magasinier": frozenset({
             "magasin.lecture", "magasin.exports", "magasin.gestion", "magasin.mouvements",
             "magasin.emprunteurs", "magasin.inventaire", "magasin.reservations",
@@ -62,7 +67,7 @@ MATRICE: dict[str, dict[str, frozenset[str]]] = {
         "consultation": frozenset({"magasin.lecture"}),
     },
     "informatique": {
-        "admin_informatique": frozenset(p for p in PERMISSIONS if p.startswith("informatique.")),
+        "admin_informatique": frozenset(p for p in PERMISSIONS if p.startswith("informatique.")) | SAUVEGARDE_SECTEUR,
         "technicien": frozenset({
             "informatique.lecture", "informatique.exports", "informatique.gestion",
             "informatique.affectations", "informatique.maintenance", "informatique.inventaire",
