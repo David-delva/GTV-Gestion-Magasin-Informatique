@@ -1,4 +1,4 @@
-"""Journal d'activité commun aux trois bases.
+"""Journal d'activité commun aux quatre bases.
 
 Chaque base a sa propre table `journal` (même colonnes, via `JournalMixin`). `ecrire()` ajoute la ligne
 à la session courante sans valider : elle est enregistrée dans la même transaction que l'action

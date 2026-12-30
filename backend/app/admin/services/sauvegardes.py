@@ -1,9 +1,13 @@
 """Sauvegardes complètes et restauration vérifiée.
 
 Une archive `gtvgestion_AAAAMMJJ_HHMMSS_<type>.zip` contient :
-    data/auth/gtv_auth.db, data/magasin/gtv_magasin.db, data/informatique/gtv_informatique.db
+    data/auth/gtv_auth.db, data/magasin/gtv_magasin.db, data/informatique/gtv_informatique.db,
+    data/rh/gtv_rh.db (absente des sauvegardes antérieures au secteur RH)
         (copies cohérentes par l'API backup de SQLite, sûres pendant l'utilisation)
-    files/magasin/photos/<id>/<fichier>, files/informatique/pieces_jointes/<id>/<fichier>
+    files/magasin/photos/<id>/<fichier>, files/informatique/pieces_jointes/<id>/<fichier>,
+    files/rh/documents/<id>/<fichier>, files/rh/photos/<id>/<fichier>,
+    files/rh/portraits/<id>/<fichier>, files/magasin/emprunteurs/<id>/<fichier>,
+    files/informatique/agents/<id>/<fichier>
     manifest.json : application, version, versions des schémas, compteurs, empreinte SHA-256 de chaque fichier
 
 Chaque archive est relue et contrôlée juste après sa création. Elle peut être copiée automatiquement vers
@@ -41,7 +45,7 @@ from app.admin.schemas import (
 from app.auth.services import parametres, sessions
 from app.auth.services.journal import journaliser
 from app.bases import controler_fichier, maintenance, utcnow, version_schema_fichier
-from app.bases.registre import AUTH, TOUTES, controler_tout, fermer_tout, initialiser_tout
+from app.bases.registre import AUTH, RH, TOUTES, VERSION_AUTH_AVEC_RH, controler_tout, fermer_tout, initialiser_tout
 from app.config import APP_NAME, BASES, dossier_sauvegardes, get_data_dir
 from app.core.commun import fuseau_local
 from app.core.errors import ErreurMetier, Introuvable
@@ -54,9 +58,11 @@ MANIFESTE = "manifest.json"
 NOM_VALIDE = re.compile(r"^gtvgestion_(\d{8}_\d{6})_(auto|manuelle|securite)(?:-(\d+))?\.zip$")
 FICHIER_VALIDE = re.compile(
     r"^files/(magasin/photos/\d+/[0-9a-f]{32}\.(jpg|png|webp)"
-    r"|informatique/pieces_jointes/\d+/[0-9a-f]{32}\.(pdf|jpg|png|webp|txt|docx|xlsx))$"
+    r"|informatique/pieces_jointes/\d+/[0-9a-f]{32}\.(pdf|jpg|png|webp|txt|doc|docx|xlsx)"
+    r"|rh/documents/\d+/[0-9a-f]{32}\.(pdf|jpg|png|webp|txt|doc|docx|xlsx)"
+    r"|(magasin/emprunteurs|informatique/agents|rh/photos|rh/portraits)/\d+/[0-9a-f]{32}\.jpg)$"
 )
-BASE_VALIDE = re.compile(r"^data/(auth|magasin|informatique)/gtv_\1\.db$")
+BASE_VALIDE = re.compile(r"^data/(auth|magasin|informatique|rh)/gtv_\1\.db$")
 TAILLE_MAX_IMPORT = 4 * 1024 * 1024 * 1024  # 4 Go
 CONSERVATION_SECURITE = 10
 SOUS_DOSSIER_EXTERNE = "GTVGestion-sauvegardes"
@@ -161,6 +167,7 @@ COMPTEURS: dict[str, dict[str, str]] = {
     "auth": {"comptes": "comptes"},
     "magasin": {"materiels": "materiels", "mouvements": "mouvements", "emprunteurs": "emprunteurs"},
     "informatique": {"equipements": "equipements", "interventions": "interventions", "affectations": "affectations"},
+    "rh": {"agents": "agents", "contrats": "contrats"},
 }
 
 
@@ -249,6 +256,39 @@ def lire_manifeste(chemin: Path) -> dict[str, Any]:
         return {}
 
 
+def _base_dans(racine: Path, nom: str) -> Path:
+    return racine / "data" / nom / f"gtv_{nom}.db"
+
+
+def completer_rh(preparation: Path) -> list[str]:
+    """Sauvegarde antérieure au secteur RH : les données RH actuelles sont reprises dans la préparation.
+
+    Les liens comptes ↔ agents sont effacés : les comptes reviennent à un état plus ancien, un numéro
+    de compte pourrait y désigner une autre personne.
+    """
+    cible = _base_dans(preparation, RH.nom)
+    if cible.is_file() or not RH.chemin.is_file():
+        return []
+    cible.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        copier_base_sqlite(RH.chemin, cible)
+        cnx = sqlite3.connect(cible)
+        try:
+            cnx.execute("UPDATE agents SET compte_id = NULL")
+            cnx.commit()
+        finally:
+            cnx.close()
+    except sqlite3.Error:
+        logger.exception("Données RH actuelles illisibles : elles ne sont pas reprises.")
+        cible.unlink(missing_ok=True)
+        return ["Sauvegarde sans données RH ; les données RH actuelles sont illisibles et ne sont pas reprises."]
+    documents = get_data_dir() / "files" / "rh"
+    if documents.is_dir():
+        shutil.copytree(documents, preparation / "files" / "rh", dirs_exist_ok=True)
+    return ["Sauvegarde antérieure au secteur RH : les données RH actuelles sont conservées. "
+            "Reliez à nouveau les comptes aux agents."]
+
+
 def verifier_archive(chemin: Path, extraction: Path) -> list[str]:
     """Contrôle complet ; extrait data/ et files/ dans `extraction`. Lève ErreurMetier si invalide.
 
@@ -271,7 +311,8 @@ def verifier_archive(chemin: Path, extraction: Path) -> list[str]:
     with zipfile.ZipFile(chemin) as archive:
         noms = set(archive.namelist()) - {MANIFESTE}
         for base in BASES:
-            if f"data/{base}/gtv_{base}.db" not in attendus:
+            # La RH manque aux sauvegardes plus anciennes : vérifié après extraction, sur le schéma d'Auth.
+            if base != RH.nom and f"data/{base}/gtv_{base}.db" not in attendus:
                 raise ErreurMetier(f"Sauvegarde incomplète : base {base} absente.")
         inconnus = sorted(noms - set(attendus))
         if inconnus:
@@ -288,8 +329,14 @@ def verifier_archive(chemin: Path, extraction: Path) -> list[str]:
             with archive.open(nom) as src, cible.open("wb") as dst:
                 shutil.copyfileobj(src, dst)
     controles.append(f"Empreintes SHA-256 vérifiées ({len(attendus)} fichiers)")
-    for base_donnees in TOUTES:
-        fichier = extraction / "data" / base_donnees.nom / f"gtv_{base_donnees.nom}.db"
+    bases = list(TOUTES)
+    if not _base_dans(extraction, RH.nom).is_file():
+        auth = _base_dans(extraction, AUTH.nom)
+        if controler_fichier(auth, AUTH.libelle) == [] and version_schema_fichier(auth) >= VERSION_AUTH_AVEC_RH:
+            raise ErreurMetier("Sauvegarde incomplète : base rh absente.")
+        bases.remove(RH)
+    for base_donnees in bases:
+        fichier = _base_dans(extraction, base_donnees.nom)
         problemes = controler_fichier(fichier, base_donnees.libelle)
         if problemes:
             raise ErreurMetier("Sauvegarde endommagée : " + " ; ".join(problemes))
@@ -297,7 +344,7 @@ def verifier_archive(chemin: Path, extraction: Path) -> list[str]:
             raise ErreurMetier(
                 f"{base_donnees.libelle} : schéma plus récent que l'application. Mettez GTV Gestion à jour."
             )
-    controles.append("Intégrité SQLite des 3 bases vérifiée")
+    controles.append(f"Intégrité SQLite des {len(bases)} bases vérifiée")
     controles.append("Compatibilité des schémas vérifiée")
     return controles
 
@@ -612,6 +659,7 @@ def restaurer(archive: Path, operateur: Operateur | None = None, origine: str | 
         try:
             controles = verifier_archive(archive, preparation)
             securite = _creer("securite", operateur)
+            controles += completer_rh(preparation)
             with maintenance():
                 controles += basculer(preparation, operateur, origine, "RESTAURATION",
                                       {"sauvegarde_de_securite": securite.nom})
@@ -644,6 +692,7 @@ def restaurer_secours(archive: Path) -> ResultatRestauration:
                 if (racine / nom).exists():
                     shutil.copytree(racine / nom, copie / nom)
             controles.append(f"Données actuelles copiées telles quelles dans backups\\{copie.name}")
+            controles += completer_rh(preparation)
             with maintenance():
                 controles += basculer(preparation, None, archive.name, "RESTAURATION_SECOURS",
                                       {"copie_donnees_precedentes": copie.name})

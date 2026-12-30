@@ -2,27 +2,21 @@ import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
-  AlarmClock,
   AlertTriangle,
-  CalendarClock,
   CheckCircle2,
-  Clock,
   DatabaseBackup,
   Info,
   KeyRound,
   Laptop,
   Lock,
   Package,
-  PackageCheck,
-  ShieldAlert,
   Users,
-  Wrench,
 } from "lucide-react";
 import { supervisionApi } from "@/api/endpoints";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { BoutonToutExporter } from "@/components/BoutonsExport";
-import { Carte } from "@/components/Carte";
+import { Bandeau, Carte, EnteteRangee } from "@/components/Carte";
 import { Chargement, EnTetePage, MessageErreur } from "@/components/Feedback";
 import { Panneau, PanneauVide } from "@/components/Panneau";
 import { useToast } from "@/components/Toast";
@@ -30,14 +24,15 @@ import { formatDateHeure } from "@/lib/format";
 import type { AlerteOut } from "@/types";
 
 const STYLES_ALERTE: Record<AlerteOut["niveau"], string> = {
-  critique: "bg-red-50 text-red-800",
-  attention: "bg-amber-50/70 text-amber-900",
-  info: "text-brand-900",
+  critique: "text-direct-600",
+  attention: "text-amber-600",
+  info: "text-brand-600",
 };
 
 const SECTEURS_ALERTE: Record<AlerteOut["secteur"], string> = {
   magasin: "Magasin",
   informatique: "Informatique",
+  rh: "Ressources humaines",
   securite: "Sécurité",
   sauvegarde: "Sauvegarde",
 };
@@ -86,20 +81,18 @@ export function TableauBordGeneralPage() {
         }
       />
 
-      <div className="grid shrink-0 gap-3">
-        <GroupeIndicateurs titre="Magasin" icone={<Package />}>
-          <Carte titre="Matériels" valeur={magasin.total} icone={<Package className="text-brand-600" />} accent="border-t-brand-600" lien={lienMagasin("/magasin/materiels")} />
-          <Carte titre="Disponibles" valeur={magasin.disponibles} icone={<PackageCheck className="text-emerald-600" />} accent="border-t-emerald-500" />
-          <Carte titre="En prêt" valeur={magasin.en_pret} icone={<Clock className="text-orange-500" />} accent="border-t-orange-400" sous={`${magasin.sorties_jour} sortie(s) aujourd'hui`} lien={lienMagasin("/magasin/mouvements")} />
-          <Carte titre="Retards" valeur={magasin.retards} icone={<AlarmClock className="text-direct-600" />} accent="border-t-direct-600" alerte={magasin.retards > 0} lien={lienMagasin("/magasin/mouvements?statut=en_retard")} />
-        </GroupeIndicateurs>
-        <GroupeIndicateurs titre="Informatique" icone={<Laptop />}>
-          <Carte titre="Parc" valeur={informatique.total} icone={<Laptop className="text-brand-600" />} accent="border-t-brand-600" sous={`${informatique.en_service} en service, ${informatique.en_stock} en stock, ${informatique.en_pret} en prêt`} lien={lienInfo("/informatique/equipements")} />
-          <Carte titre="En maintenance" valeur={informatique.en_maintenance} icone={<Wrench className="text-amber-600" />} accent="border-t-amber-500" sous={`${informatique.interventions_ouvertes} intervention(s) ouverte(s)`} lien={lienInfo("/informatique/interventions")} />
-          <Carte titre="Urgences" valeur={informatique.interventions_urgentes} icone={<ShieldAlert className="text-direct-600" />} accent="border-t-direct-600" alerte={informatique.interventions_urgentes > 0} lien={lienInfo("/informatique/interventions")} />
-          <Carte titre="Garanties et licences" valeur={informatique.garanties_a_echeance + informatique.licences_a_echeance} icone={<CalendarClock className="text-orange-500" />} accent="border-t-orange-400" sous={`${informatique.a_renouveler} équipement(s) à renouveler`} lien={lienInfo("/informatique/rapports")} />
-        </GroupeIndicateurs>
-      </div>
+      <Bandeau className="grid-cols-2 sm:grid-cols-4 lg:grid-cols-[9rem_repeat(4,minmax(0,1fr))]">
+        <EnteteRangee titre="Magasin" icone={<Package />} />
+        <Carte titre="Matériels" valeur={magasin.total} sous="au catalogue" lien={lienMagasin("/magasin/materiels")} />
+        <Carte titre="Disponibles" valeur={magasin.disponibles} sous="prêts à sortir" />
+        <Carte titre="En prêt" valeur={magasin.en_pret} sous={`${magasin.sorties_jour} sortie(s) aujourd'hui`} lien={lienMagasin("/magasin/mouvements")} />
+        <Carte titre="Retards" valeur={magasin.retards} sous={magasin.retards > 0 ? "à relancer" : "rien à relancer"} alerte={magasin.retards > 0} lien={lienMagasin("/magasin/mouvements?statut=en_retard")} />
+        <EnteteRangee titre="Informatique" icone={<Laptop />} />
+        <Carte titre="Parc" valeur={informatique.total} sous={`${informatique.en_service} en service, ${informatique.en_stock} en stock, ${informatique.en_pret} en prêt`} lien={lienInfo("/informatique/equipements")} />
+        <Carte titre="En maintenance" valeur={informatique.en_maintenance} sous={`${informatique.interventions_ouvertes} intervention(s) ouverte(s)`} lien={lienInfo("/informatique/interventions")} />
+        <Carte titre="Urgences" valeur={informatique.interventions_urgentes} sous="interventions" alerte={informatique.interventions_urgentes > 0} lien={lienInfo("/informatique/interventions")} />
+        <Carte titre="Garanties et licences" valeur={informatique.garanties_a_echeance + informatique.licences_a_echeance} sous={`${informatique.a_renouveler} équipement(s) à renouveler`} lien={lienInfo("/informatique/rapports")} />
+      </Bandeau>
 
       <div className="grid gap-4 lg:grid-cols-3 tb:min-h-[17rem] tb:flex-1 tb:grid-rows-[minmax(0,1fr)]">
         <Panneau
@@ -114,10 +107,14 @@ export function TableauBordGeneralPage() {
           ) : (
             <ul className="divide-y divide-slate-100">
               {alertes.map((a, i) => (
-                <li key={i} className={`flex items-start gap-2.5 px-4 py-2.5 text-sm ${STYLES_ALERTE[a.niveau]}`} role={a.niveau === "critique" ? "alert" : undefined}>
-                  {a.niveau === "info" ? <Info className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
+                <li key={i} className={`flex items-start gap-2.5 px-4 py-2.5 text-sm ${a.niveau === "critique" ? "bg-direct-50" : ""}`} role={a.niveau === "critique" ? "alert" : undefined}>
+                  {a.niveau === "info" ? (
+                    <Info className={`mt-0.5 h-4 w-4 shrink-0 ${STYLES_ALERTE[a.niveau]}`} />
+                  ) : (
+                    <AlertTriangle className={`mt-0.5 h-4 w-4 shrink-0 ${STYLES_ALERTE[a.niveau]}`} />
+                  )}
                   <div className="min-w-0 flex-1">
-                    <div className="titre-section !text-[11px] opacity-80">{SECTEURS_ALERTE[a.secteur]}</div>
+                    <div className="text-xs font-medium text-slate-500">{SECTEURS_ALERTE[a.secteur]}</div>
                     <div className="leading-snug">{a.message}</div>
                     {a.secteur === "securite" && securite.horloge_alerte && a.message.startsWith("L'horloge") && (
                       <button type="button" className="btn-secondary btn-sm mt-2" onClick={() => acquitter.mutate()} disabled={acquitter.isPending}>
@@ -194,19 +191,6 @@ export function TableauBordGeneralPage() {
         </Panneau>
       </div>
     </div>
-  );
-}
-
-/** Rangée d'indicateurs d'un secteur, libellé à gauche sur grand écran pour gagner une ligne. */
-function GroupeIndicateurs({ titre, icone, children }: { titre: string; icone: ReactNode; children: ReactNode }) {
-  return (
-    <section className="grid gap-3 lg:grid-cols-[7.5rem_repeat(4,minmax(0,1fr))]">
-      <h2 className="titre-section flex items-center gap-2 text-slate-500 lg:flex-col lg:items-start lg:justify-center lg:gap-1 [&_svg]:h-4 [&_svg]:w-4">
-        {icone}
-        {titre}
-      </h2>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:contents">{children}</div>
-    </section>
   );
 }
 

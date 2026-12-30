@@ -79,6 +79,8 @@ class Emprunteur(Base):
     actif: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # Compte de connexion lié (base Auth), pour les emprunteurs qui ont aussi un compte
     compte_id: Mapped[int | None] = mapped_column(Integer)
+    # Photo d'identité : nom du fichier dans files\\magasin\\emprunteurs\\<id>
+    photo: Mapped[str | None] = mapped_column(String(64))
 
 
 class Mouvement(Base):

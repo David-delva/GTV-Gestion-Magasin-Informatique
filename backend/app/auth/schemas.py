@@ -36,10 +36,11 @@ class RolesSecteurs(BaseModel):
 
     magasin: str | None = None
     informatique: str | None = None
+    rh: str | None = None
 
     @model_validator(mode="after")
     def _roles(self) -> RolesSecteurs:
-        for secteur in ("magasin", "informatique"):
+        for secteur in ("magasin", "informatique", "rh"):
             role = getattr(self, secteur)
             if role is not None and role not in ROLES_PAR_SECTEUR[secteur]:
                 raise ValueError(f"Rôle « {role} » inconnu pour le secteur {secteur}.")
@@ -243,7 +244,7 @@ class ParametresIn(BaseModel):
 
 
 # ---------- Journaux ----------
-Secteur = Literal["securite", "magasin", "informatique"]
+Secteur = Literal["securite", "magasin", "informatique", "rh"]
 
 
 class JournalOut(BaseModel):

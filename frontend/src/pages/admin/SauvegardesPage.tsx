@@ -39,6 +39,7 @@ function resumeCompteurs(c: Record<string, number>): string {
   const morceaux: string[] = [];
   if (c.materiels !== undefined) morceaux.push(`${c.materiels} matériel(s)`);
   if (c.equipements !== undefined) morceaux.push(`${c.equipements} équipement(s)`);
+  if (c.agents !== undefined) morceaux.push(`${c.agents} dossier(s) RH`);
   if (c.comptes !== undefined) morceaux.push(`${c.comptes} compte(s)`);
   return morceaux.join(" · ") || "—";
 }
@@ -147,7 +148,7 @@ export function SauvegardesPage() {
     <div>
       <EnTetePage
         titre="Sauvegardes"
-        sousTitre="Les 3 bases (comptes, Magasin, Informatique), les photos et les pièces jointes, dans une seule archive vérifiée."
+        sousTitre="Les 4 bases (comptes, Magasin, Informatique, RH), les photos, les pièces jointes et les documents, dans une seule archive vérifiée."
         actions={
           <>
             <input

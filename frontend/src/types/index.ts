@@ -23,6 +23,13 @@ export type Permission =
   | "informatique.maintenance"
   | "informatique.inventaire"
   | "informatique.administration"
+  | "rh.lecture"
+  | "rh.gestion"
+  | "rh.planning"
+  | "rh.validation"
+  | "rh.paiement"
+  | "rh.exports"
+  | "rh.administration"
   | "admin.tableau_bord"
   | "admin.comptes"
   | "admin.journaux"
@@ -30,7 +37,7 @@ export type Permission =
   | "admin.creer_sauvegarde"
   | "admin.sauvegardes";
 
-export type Secteur = "magasin" | "informatique";
+export type Secteur = "magasin" | "informatique" | "rh";
 
 // ---------- Magasin ----------
 export type EtatMateriel = G.MaterielOut["etat"];

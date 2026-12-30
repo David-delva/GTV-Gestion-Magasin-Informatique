@@ -240,6 +240,19 @@
     box-shadow: var(--carte-ombre);
   }
 
+  /* Filtres et tableau d'une liste : un seul bloc (la barre se soude à la carte qui la suit) */
+  .card.barre-liste:has(+ .card) {
+    @apply mb-0 p-3;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    box-shadow: none;
+  }
+  .card.barre-liste + .card {
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+
   /* ---- Tableaux de données ----
    * Denses (ligne ≈ 38 px) mais lisibles : en-tête discret en petites capitales, filets fins,
    * chiffres à chasse fixe, survol et focus clavier visibles. Les cellules ne passent pas à la ligne

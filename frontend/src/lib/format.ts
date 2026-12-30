@@ -137,6 +137,9 @@ export const LIBELLES_ROLE: Record<string, string> = {
   chef_magasin: "Chef / Consultation Magasin",
   admin_informatique: "Administrateur Informatique",
   technicien: "Technicien Informatique",
+  admin_rh: "Administrateur RH",
+  gestionnaire_rh: "Gestionnaire RH",
+  chef_service: "Chef de service",
   consultation: "Consultation",
 };
 

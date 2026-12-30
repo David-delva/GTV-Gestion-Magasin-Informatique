@@ -21,6 +21,8 @@ LIBELLES_ACTIONS: dict[str, str] = {
     "TYPE_MODIFIE": "Type d'équipement modifié",
     "AGENT_CREE": "Agent créé",
     "AGENT_MODIFIE": "Agent modifié",
+    "PHOTO_AJOUTEE": "Photo d'agent ajoutée ou remplacée",
+    "PHOTO_SUPPRIMEE": "Photo d'agent supprimée",
     "AFFECTATION": "Équipement affecté",
     "TRANSFERT": "Équipement transféré",
     "PRET": "Prêt temporaire",

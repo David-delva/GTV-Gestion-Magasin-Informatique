@@ -64,7 +64,7 @@ export function LoginPage() {
           <CartoucheLogo taille="lg" />
           <h1 className="mt-8 font-display text-6xl font-bold uppercase leading-none tracking-wide text-white">GTV Gestion</h1>
           <p className="mt-4 text-lg text-brand-100">
-            Magasin et parc informatique de Gabon Télévision, sur ce poste, sans connexion Internet.
+            Magasin, parc informatique et ressources humaines de Gabon Télévision, sur ce poste, sans connexion Internet.
           </p>
           <div className="mt-10 flex items-center gap-3 text-sm text-ciel-300">
             <span className="h-px w-10 bg-ciel-400" aria-hidden />

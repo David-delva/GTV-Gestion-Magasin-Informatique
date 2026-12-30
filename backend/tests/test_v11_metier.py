@@ -230,7 +230,7 @@ def test_a_propos(client, chef, admin):
     assert r.status_code == 200
     data = r.json()
     assert data["version"] == __version__
-    assert set(data["bases"]) == {"auth", "magasin", "informatique"}
+    assert set(data["bases"]) == {"auth", "magasin", "informatique", "rh"}
     assert all(taille > 0 for taille in data["bases"].values())
     assert all(v >= 1 for v in data["versions_schemas"].values())
     assert data["mode"] == "developpement"

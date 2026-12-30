@@ -148,8 +148,8 @@ def lister(
 
 def creer(db: Session, data: CompteCreate, operateur: Operateur | None, *, doit_changer: bool = True) -> Compte:
     _verifier_email(db, data.email)
-    if not data.super_admin and data.roles.magasin is None and data.roles.informatique is None:
-        raise ErreurMetier("Attribuez au moins un rôle (Magasin ou Informatique) ou le profil Super Admin.")
+    if not data.super_admin and not any(getattr(data.roles, s) for s in SECTEURS):
+        raise ErreurMetier("Attribuez au moins un rôle (Magasin, Informatique ou RH) ou le profil Super Admin.")
     c = Compte(
         email=data.email, nom_complet=data.nom_complet, service=data.service, telephone=data.telephone,
         password_hash=hash_password(data.password), super_admin=data.super_admin, actif=True,

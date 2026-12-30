@@ -208,6 +208,8 @@ class EmprunteurOut(BaseModel):
     email: str | None
     telephone: str | None
     actif: bool
+    # Nom du fichier de la photo (change à chaque remplacement) ; image : GET /emprunteurs/{id}/photo
+    photo: str | None
 
 
 class _EmprunteurChamps(BaseModel):

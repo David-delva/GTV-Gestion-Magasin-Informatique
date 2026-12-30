@@ -21,7 +21,7 @@ ADMIN_EMAIL = "admin@gtv.ga"
 ADMIN_MDP = "Admin@2026"
 MDP = "Secret@2026"
 
-# Profils de test : rôles hérités de GTV Stock et rôles Informatique.
+# Profils de test : rôles hérités de GTV Stock, rôles Informatique et RH.
 PROFILS: dict[str, dict[str, Any]] = {
     "admin": {"super_admin": True, "roles": {}},
     "admin_magasin": {"roles": {"magasin": "admin_magasin"}},
@@ -31,6 +31,9 @@ PROFILS: dict[str, dict[str, Any]] = {
     "admin_informatique": {"roles": {"informatique": "admin_informatique"}},
     "technicien": {"roles": {"informatique": "technicien"}},
     "consultation_info": {"roles": {"informatique": "consultation"}},
+    "admin_rh": {"roles": {"rh": "admin_rh"}},
+    "gestionnaire_rh": {"roles": {"rh": "gestionnaire_rh"}},
+    "chef_service": {"roles": {"rh": "chef_service"}},
     "aucun": {"roles": {}},
 }
 

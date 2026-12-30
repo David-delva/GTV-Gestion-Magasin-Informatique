@@ -234,8 +234,8 @@ def test_exports_et_archive(client, magasinier, emprunteur):
 
 
 @pytest.mark.parametrize("depart", [1, 2])
-def test_migration_vers_v3(racine, depart):
-    """Une base Magasin v1 (sans réservations) ou v2 (sans état figé des inventaires) passe en v3 sans perte."""
+def test_migration_depuis_v1_et_v2(racine, depart):
+    """Une base Magasin v1 (sans réservations) ou v2 (sans état figé des inventaires) est mise à jour sans perte."""
     from app.bases.registre import MAGASIN, fermer_tout
 
     MAGASIN.initialiser()
@@ -254,7 +254,7 @@ def test_migration_vers_v3(racine, depart):
     fermer_tout()
     MAGASIN.initialiser()
     with MAGASIN.engine().connect() as cnx:
-        assert cnx.execute(text("SELECT MAX(version) FROM schema_version")).scalar() == MAGASIN.version == 3
+        assert cnx.execute(text("SELECT MAX(version) FROM schema_version")).scalar() == MAGASIN.version == 4
         assert cnx.execute(text("SELECT reference_session, etat_attendu FROM inventaires")).all() == [("INV-1", None)]
         assert cnx.execute(text("SELECT COUNT(*) FROM reservations")).scalar() == 0
         assert cnx.execute(text("SELECT COUNT(*) FROM emprunteurs WHERE nom_complet = 'Ancien'")).scalar() == 1

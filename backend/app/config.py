@@ -4,8 +4,10 @@ Arborescence des données (racine configurable) :
     <racine>\\data\\auth\\gtv_auth.db
     <racine>\\data\\magasin\\gtv_magasin.db
     <racine>\\data\\informatique\\gtv_informatique.db
+    <racine>\\data\\rh\\gtv_rh.db
     <racine>\\files\\magasin\\photos\\<id>\\
     <racine>\\files\\informatique\\pieces_jointes\\<id>\\
+    <racine>\\files\\rh\\documents\\<id>\\
     <racine>\\backups\\   <racine>\\logs\\   <racine>\\config\\
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 APP_NAME = "GTV Gestion"
 APP_DIR_NAME = "GTVGestion"
 FICHIER_EMPLACEMENT = "emplacement.json"
-BASES = ("auth", "magasin", "informatique")
+BASES = ("auth", "magasin", "informatique", "rh")
 
 # Racine du projet en développement (…/gtv_gestion)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -123,7 +125,7 @@ def dossier_bases() -> Path:
 
 
 def chemin_base(nom: str) -> Path:
-    """Fichier SQLite d'une base : auth, magasin ou informatique."""
+    """Fichier SQLite d'une base : auth, magasin, informatique ou rh."""
     return _dossier("data", nom) / f"gtv_{nom}.db"
 
 
@@ -137,6 +139,26 @@ def dossier_photos_magasin() -> Path:
 
 def dossier_pieces_jointes() -> Path:
     return _dossier("files", "informatique", "pieces_jointes")
+
+
+def dossier_photos_emprunteurs() -> Path:
+    return _dossier("files", "magasin", "emprunteurs")
+
+
+def dossier_photos_agents_info() -> Path:
+    return _dossier("files", "informatique", "agents")
+
+
+def dossier_documents_rh() -> Path:
+    return _dossier("files", "rh", "documents")
+
+
+def dossier_photos_rh() -> Path:
+    return _dossier("files", "rh", "photos")
+
+
+def dossier_portraits_rh() -> Path:
+    return _dossier("files", "rh", "portraits")
 
 
 def dossier_sauvegardes() -> Path:
@@ -156,8 +178,9 @@ def get_log_path() -> Path:
 
 
 def creer_arborescence() -> None:
-    for fonction in (dossier_bases, dossier_photos_magasin, dossier_pieces_jointes, dossier_sauvegardes,
-                     dossier_logs, dossier_config):
+    for fonction in (dossier_bases, dossier_photos_magasin, dossier_photos_emprunteurs, dossier_pieces_jointes,
+                     dossier_photos_agents_info, dossier_documents_rh,
+                     dossier_photos_rh, dossier_portraits_rh, dossier_sauvegardes, dossier_logs, dossier_config):
         fonction()
     for nom in BASES:
         chemin_base(nom)

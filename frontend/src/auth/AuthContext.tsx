@@ -27,6 +27,8 @@ export function lireMotifDeconnexion(): MotifDeconnexion | null {
 export interface Acces {
   magasin: boolean;
   informatique: boolean;
+  /** Ressources humaines (un chef de service n'y voit que son équipe) */
+  rh: boolean;
   /** Au moins un écran d'administration générale */
   administration: boolean;
 }
@@ -139,6 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       acces: {
         magasin: peut("magasin.lecture"),
         informatique: peut("informatique.lecture"),
+        rh: peut("rh.planning"),
         administration:
           peut("admin.tableau_bord") ||
           peut("admin.comptes") ||
@@ -166,5 +169,6 @@ export function pageAccueil(u: Moi | null): string {
   if (p.has("admin.tableau_bord")) return "/admin";
   if (p.has("magasin.lecture")) return "/magasin";
   if (p.has("informatique.lecture")) return "/informatique";
+  if (p.has("rh.planning")) return "/rh";
   return "/mon-compte";
 }

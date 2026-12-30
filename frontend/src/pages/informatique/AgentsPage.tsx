@@ -3,6 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Loader2, Pencil, Plus, Power, Printer, Search, Users } from "lucide-react";
 import { agentsApi } from "@/api/informatique";
+import { FicheAgentInfo, fichierFicheAffectation, PortraitAgentInfo } from "@/components/informatique/FicheAgentInfo";
+import { useFiche } from "@/components/personne/useFiche";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { EnTeteTriable } from "@/components/TableauAvance";
@@ -39,8 +41,13 @@ export function AgentsPage() {
   const gestion = peut("informatique.gestion");
   const peutExporter = peut("informatique.exports");
   const { enCours, lancer } = useTelechargement();
-  const ficheAgent = (a: Agent) =>
-    lancer(`/informatique/agents/${a.id}/fiche.pdf`, {}, `fiche_affectation_${a.nom_complet.replace(/[^\p{L}\p{N}-]+/gu, "_")}.pdf`);
+  const ficheAgent = (a: Agent) => {
+    const [adresse, nom] = fichierFicheAffectation(a);
+    return lancer(adresse, {}, nom);
+  };
+  const { fiche, ouvrirFiche, fermerFiche } = useFiche();
+  const [service, setService] = useState("");
+  const [presence, setPresence] = useState<"1" | "0" | "">("");
   const toast = useToast();
   const queryClient = useQueryClient();
   const [paramsUrl] = useSearchParams();
@@ -52,12 +59,21 @@ export function AgentsPage() {
   const [formulaire, setFormulaire] = useState<{ cible?: Agent; saisie: Saisie } | null>(null);
   const [cibleStatut, setCibleStatut] = useState<Agent | null>(null);
 
-  useEffect(() => setPage(1), [q]);
+  useEffect(() => setPage(1), [q, service, presence]);
 
+  const actif = presence === "" ? undefined : presence === "1";
   const { data, isLoading, error } = useQuery({
-    queryKey: ["info-agents", q, page, tri.valeur],
-    queryFn: () => agentsApi.lister({ q, tri: tri.valeur, page, page_size: PAGE_SIZE }),
+    queryKey: ["info-agents", q, service, presence, page, tri.valeur],
+    queryFn: () => agentsApi.lister({ q, service: service || undefined, actif, tri: tri.valeur, page, page_size: PAGE_SIZE }),
     placeholderData: keepPreviousData,
+  });
+  // Services réellement saisis (champ libre), pour le filtre
+  const services = useQuery({
+    queryKey: ["info-agents", "services"],
+    queryFn: async () => {
+      const { items } = await agentsApi.lister({ page_size: 500 });
+      return [...new Set(items.map((a) => a.service).filter((v): v is string => !!v))].sort((x, y) => x.localeCompare(y, "fr"));
+    },
   });
 
   const invalider = () => queryClient.invalidateQueries({ queryKey: ["info-agents"] });
@@ -75,10 +91,12 @@ export function AgentsPage() {
       };
       return f.cible ? agentsApi.modifier(f.cible.id, payload) : agentsApi.creer(payload);
     },
-    onSuccess: async () => {
+    onSuccess: async (a, f) => {
       toast.succes("Agent enregistré.");
       setFormulaire(null);
       await invalider();
+      // Nouvel agent : sa fiche s'ouvre pour poser la photo
+      if (!f.cible) ouvrirFiche(a.id);
     },
     onError: (e) => toast.erreur(messageErreur(e)),
   });
@@ -132,8 +150,21 @@ export function AgentsPage() {
         }
       />
 
-      <div className="barre-filtres mb-4 flex justify-end">
-        <div className="relative w-80">
+      <div className="barre-filtres mb-4 flex flex-wrap justify-end gap-2">
+        <select className="input w-44" aria-label="Service" value={service} onChange={(e) => setService(e.target.value)}>
+          <option value="">Tous les services</option>
+          {(services.data ?? []).map((v) => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <select className="input w-44" aria-label="Présence" value={presence} onChange={(e) => setPresence(e.target.value as "1" | "0" | "")}>
+          <option value="">Tous les agents</option>
+          <option value="1">Actifs</option>
+          <option value="0">Désactivés</option>
+        </select>
+        <div className="relative w-72">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input className="input pl-9" placeholder="Nom, matricule, service…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
         </div>
@@ -145,7 +176,7 @@ export function AgentsPage() {
         {isLoading ? (
           <Chargement />
         ) : !data || data.items.length === 0 ? (
-          <EtatVide icone={<Users className="h-10 w-10" />} titre="Aucun agent" description={q ? "Modifiez la recherche." : undefined} />
+          <EtatVide icone={<Users className="h-10 w-10" />} titre="Aucun agent" description={q || service || presence ? "Modifiez la recherche ou les filtres." : undefined} />
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -163,17 +194,30 @@ export function AgentsPage() {
                 </thead>
                 <tbody>
                   {data.items.map((a) => (
-                    <tr key={a.id} className={!a.actif ? "opacity-60" : undefined}>
+                    <tr key={a.id} className={`cursor-pointer ${a.actif ? "" : "opacity-60"}`} onClick={() => ouvrirFiche(a.id)}>
                       <td>
-                        <div className="font-medium text-slate-800">{a.nom_complet}</div>
-                        {a.matricule && <div className="text-xs text-slate-500">Mle {a.matricule}</div>}
+                        <div className="flex items-center gap-3">
+                          <PortraitAgentInfo a={a} className="h-10 w-8 shrink-0 rounded-md text-xs" />
+                          <div className="min-w-0">
+                            <button type="button" className="text-left font-medium text-brand-700 hover:underline">
+                              {a.nom_complet}
+                            </button>
+                            {a.matricule && <div className="text-xs text-slate-500">Mle {a.matricule}</div>}
+                          </div>
+                        </div>
                       </td>
-                      <td className="text-sm">{[a.service, a.fonction].filter(Boolean).join(" · ") || "—"}</td>
-                      <td className="text-sm">{a.bureau ?? "—"}</td>
-                      <td className="text-sm">{[a.telephone, a.email].filter(Boolean).join(" · ") || "—"}</td>
+                      <td className="max-w-[12rem] text-sm">
+                        <div className="truncate">{a.service || "—"}</div>
+                        {a.fonction && <div className="truncate text-xs text-slate-500" title={a.fonction}>{a.fonction}</div>}
+                      </td>
+                      <td className="max-w-[8rem] truncate text-sm" title={a.bureau ?? undefined}>{a.bureau ?? "—"}</td>
+                      <td className="max-w-[12rem] text-sm">
+                        <div className="truncate">{a.telephone || "—"}</div>
+                        {a.email && <div className="truncate text-xs text-slate-500" title={a.email}>{a.email}</div>}
+                      </td>
                       <td className="text-sm">
                         {a.nb_equipements > 0 ? (
-                          <Link to={`/informatique/equipements?agent=${a.id}`} className="text-brand-700 hover:underline">
+                          <Link to={`/informatique/equipements?agent=${a.id}`} className="text-brand-700 hover:underline" onClick={(e) => e.stopPropagation()}>
                             {a.nb_equipements}
                           </Link>
                         ) : (
@@ -184,7 +228,7 @@ export function AgentsPage() {
                         <BadgeActif actif={a.actif} />
                       </td>
                       {(gestion || peutExporter) && (
-                        <td className="text-right">
+                        <td className="text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="inline-flex gap-1">
                             {peutExporter && (
                               <button
@@ -229,6 +273,11 @@ export function AgentsPage() {
           </>
         )}
       </div>
+
+      {/* Avant le formulaire : « Modifier » depuis la fiche l'affiche par-dessus */}
+      {fiche !== null && (
+        <FicheAgentInfo key={fiche} agentId={fiche} onFermer={fermerFiche} onModifier={(a) => setFormulaire({ cible: a, saisie: versSaisie(a) })} />
+      )}
 
       <Modal
         ouvert={formulaire !== null}

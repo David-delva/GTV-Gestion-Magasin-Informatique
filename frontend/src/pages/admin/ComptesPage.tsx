@@ -19,9 +19,9 @@ import { useTri } from "@/lib/tri";
 import { formatDateHeure } from "@/lib/format";
 import { AIDE_MOT_DE_PASSE, nouveauMotDePasse } from "@/lib/motDePasse";
 import { useDebounce } from "@/lib/useDebounce";
-import type { Compte, CompteCreate, CompteUpdate, RoleOut } from "@/types";
+import type { Compte, CompteCreate, CompteUpdate, RoleOut, Secteur } from "@/types";
 
-const ROLES_PAR_DEFAUT: Record<"magasin" | "informatique", RoleOut[]> = { magasin: [], informatique: [] };
+const ROLES_PAR_DEFAUT: Record<Secteur, RoleOut[]> = { magasin: [], informatique: [], rh: [] };
 
 const champsCommuns = {
   nom_complet: z.string().trim().min(1, "Le nom complet est obligatoire.").max(150),
@@ -31,6 +31,7 @@ const champsCommuns = {
   super_admin: z.boolean(),
   role_magasin: z.string(),
   role_informatique: z.string(),
+  role_rh: z.string(),
 };
 
 const schemaCreation = z
@@ -41,7 +42,7 @@ type Valeurs = z.infer<typeof schemaModification>;
 
 interface FormProps {
   initial?: Compte;
-  roles: Record<"magasin" | "informatique", RoleOut[]>;
+  roles: Record<Secteur, RoleOut[]>;
   estMoi: boolean;
   onValider: (v: Valeurs) => Promise<void>;
   onAnnuler: () => void;
@@ -63,6 +64,7 @@ function CompteForm({ initial, roles, estMoi, onValider, onAnnuler }: FormProps)
       super_admin: initial?.super_admin ?? false,
       role_magasin: initial?.roles.magasin ?? "",
       role_informatique: initial?.roles.informatique ?? "",
+      role_rh: initial?.roles.rh ?? "",
       password: "",
       confirmation: "",
     },
@@ -98,6 +100,16 @@ function CompteForm({ initial, roles, estMoi, onValider, onAnnuler }: FormProps)
           <select className="input" {...register("role_informatique")}>
             <option value="">Aucun accès</option>
             {roles.informatique.map((r) => (
+              <option key={r.code} value={r.code}>
+                {r.libelle}
+              </option>
+            ))}
+          </select>
+        </Champ>
+        <Champ label="Rôle RH" aide="Aucun : le compte ne voit pas les Ressources humaines.">
+          <select className="input" {...register("role_rh")}>
+            <option value="">Aucun accès</option>
+            {roles.rh.map((r) => (
               <option key={r.code} value={r.code}>
                 {r.libelle}
               </option>
@@ -206,6 +218,7 @@ export function ComptesPage() {
   const roles = {
     magasin: matrice.data?.secteurs.magasin ?? ROLES_PAR_DEFAUT.magasin,
     informatique: matrice.data?.secteurs.informatique ?? ROLES_PAR_DEFAUT.informatique,
+    rh: matrice.data?.secteurs.rh ?? ROLES_PAR_DEFAUT.rh,
   };
 
   const invalider = () => queryClient.invalidateQueries({ queryKey: ["comptes"] });
@@ -217,7 +230,7 @@ export function ComptesPage() {
       service: v.service.trim() || null,
       telephone: v.telephone.trim() || null,
       super_admin: v.super_admin,
-      roles: { magasin: v.role_magasin || null, informatique: v.role_informatique || null },
+      roles: { magasin: v.role_magasin || null, informatique: v.role_informatique || null, rh: v.role_rh || null },
     };
     try {
       if (formulaire.cible) {
@@ -329,7 +342,8 @@ export function ComptesPage() {
                           )}
                           {c.roles.magasin && <BadgeRole role={c.roles.magasin} prefixe="Magasin" />}
                           {c.roles.informatique && <BadgeRole role={c.roles.informatique} prefixe="Informatique" />}
-                          {!c.super_admin && !c.roles.magasin && !c.roles.informatique && (
+                          {c.roles.rh && <BadgeRole role={c.roles.rh} prefixe="RH" />}
+                          {!c.super_admin && !c.roles.magasin && !c.roles.informatique && !c.roles.rh && (
                             <span className="text-xs text-slate-400">Aucun droit</span>
                           )}
                         </div>

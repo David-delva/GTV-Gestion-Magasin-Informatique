@@ -12,7 +12,7 @@ import { formatDateHeure, formatTaille } from "@/lib/format";
 import { telecharger } from "@/lib/telecharger";
 import { CartoucheLogo, IMAGES_GTV } from "@/components/LogoGTV";
 
-const NOMS_BASES: Record<string, string> = { auth: "Comptes et sécurité", magasin: "Magasin", informatique: "Informatique" };
+const NOMS_BASES: Record<string, string> = { auth: "Comptes et sécurité", magasin: "Magasin", informatique: "Informatique", rh: "Ressources humaines" };
 
 function Ligne({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -68,7 +68,7 @@ export function AProposPage() {
           <h2 className="text-xl font-bold text-brand-900">
             {data.application} <span className="text-base font-medium text-slate-500">version {data.version}</span>
           </h2>
-          <p className="text-sm text-slate-500">Magasin et parc informatique de Gabon Télévision.</p>
+          <p className="text-sm text-slate-500">Magasin, parc informatique et ressources humaines de Gabon Télévision.</p>
           <p className="mt-1 text-xs text-slate-400">
             Fonctionne entièrement sur ce poste : aucune connexion Internet n'est nécessaire.
           </p>
@@ -92,6 +92,7 @@ export function AProposPage() {
         ))}
         <Ligne label="Photos du Magasin">{data.nb_photos}</Ligne>
         <Ligne label="Pièces jointes Informatique">{data.nb_pieces_jointes}</Ligne>
+        <Ligne label="Documents RH">{data.nb_documents_rh}</Ligne>
         <Ligne label="Taille des fichiers">{formatTaille(data.taille_fichiers)}</Ligne>
         <Ligne label="Dernière sauvegarde">
           {data.derniere_sauvegarde ? formatDateHeure(data.derniere_sauvegarde) : "Aucune"}

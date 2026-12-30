@@ -6,12 +6,16 @@ import {
   BarChart3,
   CalendarClock,
   CalendarRange,
+  ChevronDown,
   ClipboardCheck,
   DatabaseBackup,
+  FileSignature,
+  FolderOpen,
   Gauge,
   History,
   Info,
   KeyRound,
+  Landmark,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -20,6 +24,7 @@ import {
   ScrollText,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   UserRound,
   Users,
   Wrench,
@@ -33,6 +38,7 @@ import { CentreNotifications } from "@/components/CentreNotifications";
 import { BadgeRole } from "@/components/Badges";
 import { ErreurEcran } from "@/components/ErreurEcran";
 import { Chargement } from "@/components/Feedback";
+import { FicheSelonAdresse } from "@/components/rh/LienAgent";
 import { CartoucheLogo } from "@/components/LogoGTV";
 import { FUSEAU } from "@/lib/format";
 import type { Permission } from "@/types";
@@ -50,6 +56,8 @@ interface Lien {
 
 interface Section {
   titre: string;
+  /** Début des adresses de la section : elle est dépliée quand l'écran affiché en fait partie */
+  racine: string;
   liens: Lien[];
 }
 
@@ -58,10 +66,12 @@ const i = (Icone: typeof Package) => <Icone className="h-5 w-5" />;
 const SECTIONS: Section[] = [
   {
     titre: "Supervision",
+    racine: "/admin",
     liens: [{ to: "/admin", libelle: "Tableau de bord général", icone: i(Gauge), permission: "admin.tableau_bord", fin: true }],
   },
   {
     titre: "Magasin",
+    racine: "/magasin",
     liens: [
       { to: "/magasin", libelle: "Tableau de bord", icone: i(LayoutDashboard), permission: "magasin.lecture", fin: true },
       { to: "/magasin/materiels", libelle: "Matériel", icone: i(Package), permission: "magasin.lecture" },
@@ -76,6 +86,7 @@ const SECTIONS: Section[] = [
   },
   {
     titre: "Informatique",
+    racine: "/informatique",
     liens: [
       { to: "/informatique", libelle: "Tableau de bord", icone: i(LayoutDashboard), permission: "informatique.lecture", fin: true },
       { to: "/informatique/equipements", libelle: "Parc", icone: i(Monitor), permission: "informatique.lecture" },
@@ -89,7 +100,20 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    titre: "Ressources humaines",
+    racine: "/rh",
+    liens: [
+      { to: "/rh", libelle: "Tableau de bord", icone: i(LayoutDashboard), permission: "rh.planning", fin: true },
+      { to: "/rh/personnel", libelle: "Personnel", icone: i(Users), permission: "rh.lecture" },
+      { to: "/rh/contrats", libelle: "Contrats", icone: i(FileSignature), permission: "rh.lecture" },
+      { to: "/rh/documents", libelle: "Documents", icone: i(FolderOpen), permission: "rh.lecture" },
+      { to: "/rh/historique", libelle: "Historique", icone: i(Landmark), permission: "rh.lecture" },
+      { to: "/rh/administration", libelle: "Administration RH", icone: i(SlidersHorizontal), permission: "rh.administration" },
+    ],
+  },
+  {
     titre: "Administration",
+    racine: "/admin",
     liens: [
       { to: "/admin/comptes", libelle: "Comptes", icone: i(KeyRound), permission: "admin.comptes" },
       { to: "/admin/roles", libelle: "Rôles et droits", icone: i(ShieldCheck), permission: "admin.comptes" },
@@ -106,7 +130,7 @@ function LienMenu({ lien, nbRetards }: { lien: Lien; nbRetards: number }) {
       to={lien.to}
       end={lien.fin}
       className={({ isActive }) =>
-        `relative flex items-center gap-3 py-2 pl-5 pr-4 text-[15px] font-medium transition-colors ${
+        `relative flex items-center gap-3 py-[0.4rem] pl-5 pr-4 text-[14.5px] font-medium transition-colors ${
           isActive
             ? "coupe-biais bg-[rgb(var(--menu-actif-fond))] text-white"
             : "text-[rgb(var(--menu-texte))] hover:bg-white/5 hover:text-white"
@@ -158,6 +182,10 @@ export function AppLayout() {
   }, [user?.doit_changer_mdp]);
   useRaccourciPalette(ouvrirPalette);
   useEffect(() => setMenuOuvert(false), [location.pathname, location.search]);
+  // Sections dépliées ou repliées à la main ; oubliées quand on change de secteur
+  const [deplie, setDeplie] = useState<Record<string, boolean>>({});
+  const racine = `/${location.pathname.split("/")[1] ?? ""}`;
+  useEffect(() => setDeplie({}), [racine]);
   useEffect(() => {
     if (!menuOuvert) return;
     const surTouche = (e: KeyboardEvent) => e.key === "Escape" && setMenuOuvert(false);
@@ -197,7 +225,7 @@ export function AppLayout() {
           <CartoucheLogo />
           <div className="flex-1 leading-tight">
             <div className="font-display text-xl font-bold uppercase tracking-wide text-white">GTV Gestion</div>
-            <div className="text-xs text-ciel-300">Magasin · Informatique</div>
+            <div className="text-xs text-ciel-300">Magasin · Informatique · RH</div>
           </div>
           <button
             type="button"
@@ -210,16 +238,41 @@ export function AppLayout() {
         </div>
         <nav className="flex-1 overflow-y-auto pb-4 pr-3">
           {!motDePasseProvisoire &&
-            sections.map((s) => (
-              <div key={s.titre}>
-                <div className="titre-section px-5 pb-1.5 pt-5 text-brand-400">{s.titre}</div>
-                <div className="space-y-0.5">
-                  {s.liens.map((l) => (
-                    <LienMenu key={l.to} lien={l} nbRetards={nbRetards} />
-                  ))}
+            sections.map((s, i) => {
+              const repliable = sections.length > 2 && s.liens.length > 1;
+              // Écran hors secteur (mon compte, à propos) : la première section reste dépliée
+              const ailleurs = !sections.some((x) => x.racine === racine);
+              const ouvert = !repliable || (deplie[s.titre] ?? (s.racine === racine || (ailleurs && i === 0)));
+              return (
+                <div key={s.titre}>
+                  {repliable ? (
+                    <button
+                      type="button"
+                      className="titre-section flex w-full items-center gap-2 px-5 pb-1.5 pt-4 text-brand-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ciel-400"
+                      aria-expanded={ouvert}
+                      onClick={() => setDeplie((d) => ({ ...d, [s.titre]: !ouvert }))}
+                    >
+                      <span className="flex-1 text-left">{s.titre}</span>
+                      {!ouvert && nbRetards > 0 && s.liens.some((l) => l.retards) && (
+                        <span className="chiffres rounded-[3px] bg-direct-500 px-1.5 py-0.5 text-xs font-bold leading-none text-white" title={`${nbRetards} prêt(s) en retard`}>
+                          {nbRetards}
+                        </span>
+                      )}
+                      <ChevronDown className={`h-4 w-4 transition-transform ${ouvert ? "" : "-rotate-90"}`} aria-hidden />
+                    </button>
+                  ) : (
+                    <div className="titre-section px-5 pb-1.5 pt-4 text-brand-400">{s.titre}</div>
+                  )}
+                  {ouvert && (
+                    <div className="space-y-0.5">
+                      {s.liens.map((l) => (
+                        <LienMenu key={l.to} lien={l} nbRetards={nbRetards} />
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
         </nav>
         <Link
           to="/a-propos"
@@ -258,6 +311,7 @@ export function AppLayout() {
                   <>
                     {user.roles.magasin && <BadgeRole role={user.roles.magasin} prefixe="Magasin" />}
                     {user.roles.informatique && <BadgeRole role={user.roles.informatique} prefixe="Informatique" />}
+                    {user.roles.rh && <BadgeRole role={user.roles.rh} prefixe="RH" />}
                   </>
                 )}
               </div>
@@ -275,6 +329,7 @@ export function AppLayout() {
           </ErreurEcran>
         </main>
         {!motDePasseProvisoire && acces.magasin && <AlerteRetards />}
+        {!motDePasseProvisoire && acces.rh && <FicheSelonAdresse />}
         <PaletteCommande ouvert={paletteOuverte} onFermer={() => setPaletteOuverte(false)} />
       </div>
     </div>

@@ -130,7 +130,7 @@ export function EquipementsPage() {
       <GestionTypes ouvert={typesOuvert} onFermer={() => setTypesOuvert(false)} />
       <ImpressionEtiquettes ouvert={etiquettesOuvert} materiels={(data?.items ?? []).map(sujetEquipement)} onFermer={() => setEtiquettesOuvert(false)} />
 
-      <div className="barre-grille card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_200px_180px_180px]">
+      <div className="barre-grille card barre-liste mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_200px_180px_180px]">
         <div className="relative">
           <ScanBarcode className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
           <input
@@ -228,7 +228,7 @@ export function EquipementsPage() {
                         {e.agent_nom ?? "—"}
                         {e.service && <div className="text-xs text-slate-500">{e.service}</div>}
                       </td>
-                      <td className="text-sm">{e.emplacement ?? "—"}</td>
+                      <td className="max-w-[14rem] truncate text-sm" title={e.emplacement ?? undefined}>{e.emplacement ?? "—"}</td>
                       <td className="text-sm">
                         {e.fin_garantie ? (
                           <span className={e.garantie_active === false ? "text-slate-400" : ""}>{formatDate(e.fin_garantie)}</span>

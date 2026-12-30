@@ -26,6 +26,13 @@ def _v3_etat_attendu(cnx: Connection) -> None:
         cnx.execute(text("ALTER TABLE inventaires ADD COLUMN etat_attendu VARCHAR(20)"))
 
 
+def _v4_photo_emprunteurs(cnx: Connection) -> None:
+    """Photo des emprunteurs : colonne absente des bases v1 à v3."""
+    colonnes = {ligne[1] for ligne in cnx.execute(text("PRAGMA table_info(emprunteurs)"))}
+    if "photo" not in colonnes:
+        cnx.execute(text("ALTER TABLE emprunteurs ADD COLUMN photo VARCHAR(64)"))
+
+
 MAGASIN = BaseDonnees(
     nom="magasin",
     libelle="Base Magasin",
@@ -33,8 +40,9 @@ MAGASIN = BaseDonnees(
     module_modeles="app.magasin.models",
     # v2 (GTV Gestion 2.0.0) : réservations. Les nouvelles tables sont créées par create_all.
     # v3 (GTV Gestion 2.0.0) : état du matériel figé à la clôture d'un inventaire.
-    version=3,
-    migrations={3: _v3_etat_attendu},
+    # v4 : photo des emprunteurs.
+    version=4,
+    migrations={3: _v3_etat_attendu, 4: _v4_photo_emprunteurs},
     apres_init=_apres_init,
 )
 

@@ -9,7 +9,7 @@ import { useToast } from "@/components/Toast";
 import { formatDateHeure, formatTaille } from "@/lib/format";
 import type { PieceJointe } from "@/types";
 
-const ACCEPTE = ".pdf,.jpg,.jpeg,.png,.webp,.txt,.docx,.xlsx";
+const ACCEPTE = ".pdf,.jpg,.jpeg,.png,.webp,.txt,.doc,.docx,.xlsx";
 const TAILLE_MAX = 10 * 1024 * 1024;
 
 interface Props {

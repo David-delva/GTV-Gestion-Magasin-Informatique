@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.core.schemas import Page, nettoyer  # noqa: F401  (Page réexporté)
+from app.core.schemas import Page, SaisieTexte, nettoyer  # noqa: F401  (Page réexporté)
 
 EtatEquipement = Literal["en_service", "en_stock", "en_pret", "en_maintenance", "reforme"]
 TypeIntervention = Literal["panne", "preventive", "installation", "autre"]
@@ -18,15 +18,7 @@ TypeRetour = Literal["retour", "mise_en_reserve"]
 ResultatIntervention = Literal["repare", "irreparable"]
 
 
-class _Texte(BaseModel):
-    """Nettoie les champs texte optionnels (espaces, chaîne vide → None)."""
-
-    @model_validator(mode="before")
-    @classmethod
-    def _nettoyer(cls, valeurs: Any) -> Any:
-        if isinstance(valeurs, dict):
-            return {k: (nettoyer(v) if isinstance(v, str) else v) for k, v in valeurs.items()}
-        return valeurs
+_Texte = SaisieTexte
 
 
 # ---------- Types d'équipement ----------
@@ -86,6 +78,8 @@ class AgentOut(BaseModel):
     telephone: str | None
     actif: bool
     nb_equipements: int = 0
+    # Nom du fichier de la photo (change à chaque remplacement) ; image : GET /agents/{id}/photo
+    photo: str | None
 
 
 # ---------- Équipements ----------

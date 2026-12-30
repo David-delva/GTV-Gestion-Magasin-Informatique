@@ -1,4 +1,4 @@
-"""Socle commun aux trois bases SQLite (Auth, Magasin, Informatique).
+"""Socle commun aux quatre bases SQLite (Auth, Magasin, Informatique, RH).
 
 Chaque base a son fichier, son moteur, ses sessions, sa métadonnée SQLAlchemy et ses migrations
 versionnées. Aucune base ne référence les tables d'une autre (pas d'ATTACH, pas de clé étrangère

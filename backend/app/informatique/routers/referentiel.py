@@ -3,14 +3,15 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from app.bases.informatique import get_db_info as get_db
 from app.core.deps import CompteCourant, exiger
+from app.core.fichiers import TAILLE_MAX
 from app.core.pdf import MIME_PDF
 from app.core.pdf import horodatage as horodatage_pdf
-from app.informatique.routers.commun import piece
+from app.informatique.routers.commun import lire_corps, piece
 from app.informatique.schemas import (
     AgentIn,
     AgentOut,
@@ -90,3 +91,24 @@ def creer_agent(data: AgentIn, db: Session = Depends(get_db),
 def modifier_agent(agent_id: int, data: AgentUpdate, db: Session = Depends(get_db),
                    operateur: CompteCourant = Depends(exiger("informatique.gestion"))) -> AgentOut:
     return svc_agents.modifier(db, agent_id, data, operateur)
+
+
+# ---------- Photo ----------
+@router.get("/agents/{agent_id}/photo", dependencies=LECTURE)
+def photo_agent(agent_id: int, db: Session = Depends(get_db)) -> Response:
+    return piece(svc_agents.photo(db, agent_id), "image/jpeg", f"agent_{agent_id}.jpg", True)
+
+
+@router.put("/agents/{agent_id}/photo", response_model=AgentOut)
+async def enregistrer_photo_agent(agent_id: int, request: Request, db: Session = Depends(get_db),
+                                  operateur: CompteCourant = Depends(exiger("informatique.gestion"))) -> AgentOut:
+    """Corps = contenu binaire de l'image (JPEG, PNG ou WebP, 10 Mo max)."""
+    donnees = await lire_corps(request, TAILLE_MAX, "Photo trop volumineuse (10 Mo maximum).")
+    return svc_agents.enregistrer_photo(db, agent_id, donnees, operateur)
+
+
+@router.delete("/agents/{agent_id}/photo", status_code=204)
+def retirer_photo_agent(agent_id: int, db: Session = Depends(get_db),
+                        operateur: CompteCourant = Depends(exiger("informatique.gestion"))) -> Response:
+    svc_agents.retirer_photo(db, agent_id, operateur)
+    return Response(status_code=204)

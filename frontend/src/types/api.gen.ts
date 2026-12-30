@@ -15,6 +15,7 @@ export interface AProposOut {
   versions_schemas: Record<string, number>;
   nb_photos: number;
   nb_pieces_jointes: number;
+  nb_documents_rh: number;
   taille_fichiers: number;
   nb_sauvegardes: number;
   derniere_sauvegarde: string | null;
@@ -89,6 +90,78 @@ export interface AgentOut {
   telephone: string | null;
   actif: boolean;
   nb_equipements: number;
+  photo: string | null;
+}
+
+export interface AgentRhIn {
+  matricule?: string | null;
+  poste_id?: number | null;
+  service_id?: number | null;
+  date_naissance?: string | null;
+  date_embauche?: string | null;
+  telephone?: string | null;
+  email?: string | null;
+  adresse?: string | null;
+  numero_cnss?: string | null;
+  numero_cnamgs?: string | null;
+  nom_complet: string;
+  statut: "fonctionnaire" | "contractuel" | "pigiste" | "stagiaire" | "a_preciser";
+}
+
+export interface AgentRhOut {
+  id: number;
+  matricule: string | null;
+  nom_complet: string;
+  statut: "fonctionnaire" | "contractuel" | "pigiste" | "stagiaire" | "a_preciser";
+  poste_id: number | null;
+  poste_nom: string | null;
+  service_id: number | null;
+  service_nom: string | null;
+  telephone: string | null;
+  email: string | null;
+  actif: boolean;
+  date_embauche: string | null;
+  photo: string | null;
+  date_naissance: string | null;
+  adresse: string | null;
+  numero_cnss: string | null;
+  numero_cnamgs: string | null;
+  date_sortie: string | null;
+  motif_sortie: string | null;
+  date_retraite: string | null;
+  nb_contrats: number;
+  nb_documents: number;
+}
+
+export interface AgentRhResume {
+  id: number;
+  matricule: string | null;
+  nom_complet: string;
+  statut: "fonctionnaire" | "contractuel" | "pigiste" | "stagiaire" | "a_preciser";
+  poste_id: number | null;
+  poste_nom: string | null;
+  service_id: number | null;
+  service_nom: string | null;
+  telephone: string | null;
+  email: string | null;
+  actif: boolean;
+  date_embauche: string | null;
+  photo: string | null;
+}
+
+export interface AgentRhUpdate {
+  matricule?: string | null;
+  poste_id?: number | null;
+  service_id?: number | null;
+  date_naissance?: string | null;
+  date_embauche?: string | null;
+  telephone?: string | null;
+  email?: string | null;
+  adresse?: string | null;
+  numero_cnss?: string | null;
+  numero_cnamgs?: string | null;
+  nom_complet?: string | null;
+  statut?: "fonctionnaire" | "contractuel" | "pigiste" | "stagiaire" | "a_preciser" | null;
 }
 
 export interface AgentUpdate {
@@ -104,7 +177,7 @@ export interface AgentUpdate {
 
 export interface AlerteOut {
   niveau: "info" | "attention" | "critique";
-  secteur: "magasin" | "informatique" | "securite" | "sauvegarde";
+  secteur: "magasin" | "informatique" | "rh" | "securite" | "sauvegarde";
   message: string;
 }
 
@@ -119,7 +192,7 @@ export interface AnnulationReservationIn {
 export interface AuthActionJournal {
   code: string;
   libelle: string;
-  secteur: "securite" | "magasin" | "informatique";
+  secteur: "securite" | "magasin" | "informatique" | "rh";
 }
 
 export interface AuthInstallationIn {
@@ -130,7 +203,7 @@ export interface AuthInstallationIn {
 
 export interface AuthJournalOut {
   id: number;
-  secteur: "securite" | "magasin" | "informatique";
+  secteur: "securite" | "magasin" | "informatique" | "rh";
   date: string;
   utilisateur_id: number | null;
   utilisateur_nom: string | null;
@@ -208,6 +281,34 @@ export interface CompteOut {
   derniere_connexion: string | null;
 }
 
+export interface CompteRhIn {
+  nom_complet: string;
+  email: string;
+  mot_de_passe: string;
+  role: "gestionnaire_rh" | "chef_service";
+  agent_id?: number | null;
+}
+
+export interface CompteRhOut {
+  id: number;
+  email: string;
+  nom_complet: string;
+  actif: boolean;
+  role: string | null;
+  super_admin: boolean;
+  gerable: boolean;
+  agent_id: number | null;
+  agent_nom: string | null;
+  services: string[];
+  derniere_connexion: string | null;
+}
+
+export interface CompteRhUpdate {
+  nom_complet?: string | null;
+  role?: "gestionnaire_rh" | "chef_service" | null;
+  actif?: boolean | null;
+}
+
 export interface CompteUpdate {
   nom_complet?: string | null;
   email?: string | null;
@@ -222,6 +323,34 @@ export interface ConfirmationIn {
   confirmation: string;
 }
 
+export interface ConfirmationRhIn {
+  confirmation: string;
+}
+
+export interface ContratIn {
+  type: "cdi" | "cdd" | "stage" | "pige" | "detachement" | "autre";
+  date_debut: string;
+  date_fin?: string | null;
+  reference?: string | null;
+  note?: string | null;
+}
+
+export interface ContratOut {
+  id: number;
+  agent_id: number;
+  agent_nom: string;
+  matricule: string | null;
+  service_nom: string | null;
+  type: "cdi" | "cdd" | "stage" | "pige" | "detachement" | "autre";
+  reference: string | null;
+  date_debut: string;
+  date_fin: string | null;
+  note: string | null;
+  etat: "a_venir" | "en_cours" | "echeance" | "expire" | "renouvele";
+  jours_restants: number | null;
+  remplace_id: number | null;
+}
+
 export interface DashboardOut {
   total: number;
   par_etat: Record<string, number>;
@@ -234,6 +363,34 @@ export interface DashboardOut {
 
 export interface DestinationIn {
   destination: string;
+}
+
+export interface DirigeantIn {
+  nom: string;
+  fonction: string;
+  epoque: "gabon_television" | "rtg";
+  periode: string;
+  annee_debut?: number | null;
+  note?: string | null;
+  en_fonction?: boolean;
+  a_confirmer?: boolean;
+  agent_id?: number | null;
+}
+
+export interface DirigeantOut {
+  id: number;
+  nom: string;
+  fonction: string;
+  epoque: "gabon_television" | "rtg";
+  periode: string;
+  annee_debut: number | null;
+  note: string | null;
+  en_fonction: boolean;
+  a_confirmer: boolean;
+  agent_id: number | null;
+  agent_nom: string | null;
+  agent_photo: string | null;
+  photo: string | null;
 }
 
 export interface DisponibiliteIn {
@@ -251,6 +408,37 @@ export interface DisponibiliteOut {
   message: string | null;
 }
 
+export interface DocumentOut {
+  id: number;
+  agent_id: number;
+  agent_nom: string;
+  categorie: "cv" | "identite" | "contrat" | "diplome" | "arrete" | "attestation" | "cnss" | "cnamgs" | "justificatif" | "autre";
+  titre: string;
+  nom_original: string;
+  type_mime: string;
+  taille: number;
+  date_expiration: string | null;
+  etat: "sans_echeance" | "valide" | "echeance" | "expire";
+  jours_restants: number | null;
+  ajoute_le: string;
+  ajoute_par: string | null;
+}
+
+export interface DocumentUpdate {
+  titre?: string | null;
+  categorie?: "cv" | "identite" | "contrat" | "diplome" | "arrete" | "attestation" | "cnss" | "cnamgs" | "justificatif" | "autre" | null;
+  date_expiration?: string | null;
+}
+
+export interface ElementCorbeille {
+  type: "agent" | "contrat" | "document" | "dirigeant";
+  id: number;
+  libelle: string;
+  detail: string | null;
+  supprime_le: string;
+  supprime_par: string | null;
+}
+
 export interface EmprunteurCreate {
   nom_complet: string;
   service?: string | null;
@@ -266,6 +454,7 @@ export interface EmprunteurOut {
   email: string | null;
   telephone: string | null;
   actif: boolean;
+  photo: string | null;
 }
 
 export interface EmprunteurUpdate {
@@ -374,6 +563,15 @@ export interface EtatSauvegardesOut {
   derniere_auto_message: string | null;
   copie_externe: EtatCopieExterne;
   alerte: string | null;
+}
+
+export interface EvenementOut {
+  id: number;
+  date: string;
+  type: string;
+  avant: string | null;
+  apres: string | null;
+  auteur: string | null;
 }
 
 export interface Groupe {
@@ -590,6 +788,10 @@ export interface InventaireResume {
   nb_ecarts: number;
 }
 
+export interface LienAgentIn {
+  agent_id: number | null;
+}
+
 export interface LigneInventaire {
   materiel_id: number;
   reference: string;
@@ -790,6 +992,15 @@ export interface MatriceOut {
   secteurs: Record<string, RoleOut[]>;
 }
 
+export interface MembreEquipe {
+  id: number;
+  nom_complet: string;
+  poste_nom: string | null;
+  statut: "fonctionnaire" | "contractuel" | "pigiste" | "stagiaire" | "a_preciser";
+  telephone: string | null;
+  service_nom: string | null;
+}
+
 export interface MoiOut {
   id: number;
   email: string;
@@ -904,6 +1115,23 @@ export interface PointageOut {
   observateur: string | null;
 }
 
+export interface PosteIn {
+  nom: string;
+  actif?: boolean;
+}
+
+export interface PosteOut {
+  id: number;
+  nom: string;
+  actif: boolean;
+  nb_agents: number;
+}
+
+export interface PosteUpdate {
+  nom?: string | null;
+  actif?: boolean | null;
+}
+
 export interface PretIn {
   agent_id: number;
   date_retour_prevue: string;
@@ -972,6 +1200,15 @@ export interface ReformeIn {
   motif: string;
 }
 
+export interface ReglagesRh {
+  age_retraite: number;
+}
+
+export interface Repartition {
+  libelle: string;
+  nombre: number;
+}
+
 export interface ReservationIn {
   emprunteur_id: number;
   motif: string;
@@ -1030,6 +1267,32 @@ export interface ResultatRestauration {
   controles: string[];
 }
 
+export interface RetraiteOut {
+  id: number;
+  nom_complet: string;
+  matricule: string | null;
+  service_nom: string | null;
+  date_retraite: string;
+  jours_restants: number;
+}
+
+export interface RhActionJournal {
+  code: string;
+  libelle: string;
+}
+
+export interface RhJournalOut {
+  id: number;
+  date: string;
+  utilisateur_id: number | null;
+  utilisateur_nom: string | null;
+  action: string;
+  libelle: string;
+  entite: string | null;
+  entite_id: string | null;
+  details: Record<string, unknown> | null;
+}
+
 export interface RoleOut {
   code: string;
   libelle: string;
@@ -1039,6 +1302,7 @@ export interface RoleOut {
 export interface RolesSecteurs {
   magasin: string | null;
   informatique: string | null;
+  rh: string | null;
 }
 
 export interface SauvegardeOut {
@@ -1077,10 +1341,36 @@ export interface ScanOut {
   message: string;
 }
 
+export interface ServiceIn {
+  nom: string;
+  chef_agent_id?: number | null;
+  actif?: boolean;
+}
+
+export interface ServiceOut {
+  id: number;
+  nom: string;
+  chef_agent_id: number | null;
+  chef_nom: string | null;
+  actif: boolean;
+  nb_agents: number;
+}
+
+export interface ServiceUpdate {
+  nom?: string | null;
+  chef_agent_id?: number | null;
+  actif?: boolean | null;
+}
+
 export interface SessionOut {
   access_token: string;
   token_type: string;
   user: MoiOut;
+}
+
+export interface SortieAgentIn {
+  date_sortie: string;
+  motif: string;
 }
 
 export interface SortieIn {
@@ -1118,6 +1408,22 @@ export interface TableauBordInfo {
   licences_a_echeance: number;
   licences_depassees: number;
   seuil_renouvellement_ans: number;
+}
+
+export interface TableauBordRh {
+  perimetre: "tout" | "service";
+  services: string[];
+  effectif: number;
+  par_statut: Repartition[];
+  par_service: Repartition[];
+  nb_contrats_expires: number;
+  nb_contrats_echeance: number;
+  contrats: ContratOut[];
+  nb_documents_echeance: number;
+  documents: DocumentOut[];
+  nb_retraites: number;
+  retraites: RetraiteOut[];
+  equipe: MembreEquipe[];
 }
 
 export interface TopEmprunteur {

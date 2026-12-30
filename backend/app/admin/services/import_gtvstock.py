@@ -34,7 +34,7 @@ from app.admin.services import sauvegardes
 from app.auth.services.journal import journaliser as journaliser_securite
 from app.bases import maintenance, utcnow
 from app.bases.magasin import BaseMagasin
-from app.bases.registre import AUTH, INFORMATIQUE, MAGASIN
+from app.bases.registre import AUTH, INFORMATIQUE, MAGASIN, RH
 from app.config import dossier_gtvstock, dossier_logs, get_data_dir
 from app.core.commun import fuseau_local
 from app.core.errors import ErreurMetier
@@ -188,7 +188,8 @@ def _construire(source_db: Path, preparation: Path, operateur: Operateur | None,
                 rapport: dict[str, Any]) -> None:
     """Remplit preparation/data et preparation/files à partir de la copie de la source."""
     data = preparation / "data"
-    for base in (AUTH, INFORMATIQUE):
+    # Comptes, parc informatique et personnel ne viennent pas de GTV Stock : ils sont repris tels quels.
+    for base in (AUTH, INFORMATIQUE, RH):
         cible = data / base.nom / f"gtv_{base.nom}.db"
         cible.parent.mkdir(parents=True, exist_ok=True)
         base.engine()
@@ -198,6 +199,9 @@ def _construire(source_db: Path, preparation: Path, operateur: Operateur | None,
         shutil.copytree(informatique_fichiers, preparation / "files" / "informatique")
     else:
         (preparation / "files" / "informatique" / "pieces_jointes").mkdir(parents=True)
+    rh_fichiers = get_data_dir() / "files" / "rh"
+    if rh_fichiers.is_dir():
+        shutil.copytree(rh_fichiers, preparation / "files" / "rh")
     magasin_db = data / "magasin" / "gtv_magasin.db"
     _creer_base_magasin(magasin_db)
 

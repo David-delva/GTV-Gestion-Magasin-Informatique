@@ -44,7 +44,7 @@ def test_sauvegarde_contenu(client, admin):
     assert any(n.startswith(f"files/magasin/photos/{m['id']}/") for n in noms)
     assert manifeste["application"] == "GTV Gestion"
     assert manifeste["compteurs"]["fichiers"] == 1
-    assert set(manifeste["schemas"]) == {"auth", "magasin", "informatique"}
+    assert set(manifeste["schemas"]) == {"auth", "magasin", "informatique", "rh"}
     assert _noms(client, admin) == [s["nom"]]
 
 

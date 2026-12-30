@@ -1,4 +1,4 @@
-"""Tableau de bord général du Super Admin : indicateurs des deux secteurs, sécurité, sauvegardes, alertes.
+"""Tableau de bord général du Super Admin : indicateurs du Magasin et de l'Informatique, sécurité, sauvegardes, alertes.
 
 Chaque secteur est lu par ses propres services, dans sa propre base (aucune jointure entre bases).
 """

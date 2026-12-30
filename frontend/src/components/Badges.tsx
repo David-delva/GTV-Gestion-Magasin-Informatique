@@ -11,32 +11,78 @@ import {
 // Étiquettes rectangulaires (rayon 3 px), cohérentes avec les angles nets de la charte
 const BASE = "inline-flex items-center gap-1 rounded-[3px] px-2 py-0.5 text-xs font-semibold ring-1 ring-inset";
 
-// vert = disponible, orange = en prêt, rouge = retard / hors service, gris = réparation
-const STYLES_ETAT: Record<EtatMateriel, string> = {
-  disponible: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  en_pret: "bg-orange-50 text-orange-700 ring-orange-600/20",
-  en_reparation: "bg-slate-100 text-slate-600 ring-slate-500/20",
-  hors_service: "bg-red-50 text-red-700 ring-red-600/20",
+type Ton = "vert" | "orange" | "rouge" | "ambre" | "bleu" | "gris";
+
+const POINTS: Record<Ton, string> = {
+  vert: "bg-emerald-500",
+  orange: "bg-orange-500",
+  rouge: "bg-direct-500",
+  ambre: "bg-amber-500",
+  bleu: "bg-brand-500",
+  gris: "bg-slate-400",
+};
+
+const FONDS: Partial<Record<Ton, string>> = {
+  rouge: "bg-direct-50 text-direct-700",
+  ambre: "bg-amber-50 text-amber-800",
+};
+
+/**
+ * Statut : un point de couleur et le libellé. Seuls les statuts à traiter (`signale`) reçoivent un
+ * fond teinté, pour qu'une liste pleine de « Disponible » ne crie pas autant qu'un retard.
+ */
+export function Statut({
+  ton,
+  signale = false,
+  className = "",
+  children,
+}: {
+  ton: Ton;
+  signale?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2 py-0.5 text-xs ${
+        signale ? `font-semibold ${FONDS[ton] ?? ""}` : "font-medium text-slate-600"
+      } ${className}`}
+    >
+      <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${POINTS[ton]}`} />
+      {children}
+    </span>
+  );
+}
+
+const STYLES_ETAT: Record<EtatMateriel, { ton: Ton; signale?: boolean }> = {
+  disponible: { ton: "vert" },
+  en_pret: { ton: "orange" },
+  en_reparation: { ton: "gris" },
+  hors_service: { ton: "rouge", signale: true },
 };
 
 export function BadgeEtat({ etat }: { etat: EtatMateriel }) {
-  return <span className={`${BASE} ${STYLES_ETAT[etat]}`}>{LIBELLES_ETAT[etat]}</span>;
+  return <Statut {...STYLES_ETAT[etat]}>{LIBELLES_ETAT[etat]}</Statut>;
 }
 
 export function BadgeMouvement({ mouvement }: { mouvement: Mouvement }) {
   if (mouvement.en_retard) {
-    return <span className={`${BASE} bg-red-50 text-red-700 ring-red-600/20`}>En retard</span>;
+    return (
+      <Statut ton="rouge" signale>
+        En retard
+      </Statut>
+    );
   }
-  if (mouvement.en_cours) {
-    return <span className={`${BASE} bg-orange-50 text-orange-700 ring-orange-600/20`}>En cours</span>;
-  }
-  return <span className={`${BASE} bg-emerald-50 text-emerald-700 ring-emerald-600/20`}>Rendu</span>;
+  return mouvement.en_cours ? <Statut ton="orange">En cours</Statut> : <Statut ton="vert">Rendu</Statut>;
 }
 
 const STYLES_ROLE: Record<string, string> = {
   super_admin: "bg-brand-900 text-white ring-brand-900",
   admin_magasin: "bg-brand-600 text-white ring-brand-700",
   admin_informatique: "bg-brand-600 text-white ring-brand-700",
+  admin_rh: "bg-brand-600 text-white ring-brand-700",
+  gestionnaire_rh: "bg-ciel-100 text-brand-800 ring-ciel-400/50",
+  chef_service: "bg-violet-50 text-violet-700 ring-violet-600/20",
   magasinier: "bg-ciel-100 text-brand-800 ring-ciel-400/50",
   technicien: "bg-ciel-100 text-brand-800 ring-ciel-400/50",
   chef_magasin: "bg-violet-50 text-violet-700 ring-violet-600/20",
@@ -54,56 +100,53 @@ export function BadgeRole({ role, prefixe }: { role: string; prefixe?: string })
 }
 
 // ---------- Informatique ----------
-const STYLES_ETAT_EQUIPEMENT: Record<EtatEquipement, string> = {
-  en_service: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  en_stock: "bg-ciel-100 text-brand-800 ring-ciel-400/50",
-  en_pret: "bg-orange-50 text-orange-700 ring-orange-600/20",
-  en_maintenance: "bg-amber-50 text-amber-800 ring-amber-600/30",
-  reforme: "bg-slate-100 text-slate-500 ring-slate-500/20",
+const STYLES_ETAT_EQUIPEMENT: Record<EtatEquipement, { ton: Ton; signale?: boolean }> = {
+  en_service: { ton: "vert" },
+  en_stock: { ton: "bleu" },
+  en_pret: { ton: "orange" },
+  en_maintenance: { ton: "ambre", signale: true },
+  reforme: { ton: "gris" },
 };
 
 export function BadgeEtatEquipement({ etat }: { etat: EtatEquipement }) {
-  return <span className={`${BASE} ${STYLES_ETAT_EQUIPEMENT[etat]}`}>{LIBELLES_ETAT_EQUIPEMENT[etat]}</span>;
+  return <Statut {...STYLES_ETAT_EQUIPEMENT[etat]}>{LIBELLES_ETAT_EQUIPEMENT[etat]}</Statut>;
 }
 
-const STYLES_STATUT: Record<Intervention["statut"], string> = {
-  ouverte: "bg-red-50 text-red-700 ring-red-600/20",
-  en_cours: "bg-orange-50 text-orange-700 ring-orange-600/20",
-  en_attente_pieces: "bg-amber-50 text-amber-800 ring-amber-600/30",
-  terminee: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  annulee: "bg-slate-100 text-slate-500 ring-slate-500/20",
+const STYLES_STATUT: Record<Intervention["statut"], { ton: Ton; signale?: boolean }> = {
+  ouverte: { ton: "rouge", signale: true },
+  en_cours: { ton: "orange" },
+  en_attente_pieces: { ton: "ambre", signale: true },
+  terminee: { ton: "vert" },
+  annulee: { ton: "gris" },
 };
 
 export function BadgeStatutIntervention({ statut }: { statut: Intervention["statut"] }) {
-  return <span className={`${BASE} ${STYLES_STATUT[statut]}`}>{LIBELLES_STATUT_INTERVENTION[statut]}</span>;
+  return <Statut {...STYLES_STATUT[statut]}>{LIBELLES_STATUT_INTERVENTION[statut]}</Statut>;
 }
 
+const STYLES_PRIORITE: Record<Intervention["priorite"], { ton: Ton; signale?: boolean }> = {
+  urgente: { ton: "rouge", signale: true },
+  haute: { ton: "orange" },
+  normale: { ton: "gris" },
+  basse: { ton: "gris" },
+};
+
 export function BadgePriorite({ priorite }: { priorite: Intervention["priorite"] }) {
-  const style =
-    priorite === "urgente"
-      ? "bg-red-600 text-white ring-red-700"
-      : priorite === "haute"
-        ? "bg-orange-50 text-orange-700 ring-orange-600/20"
-        : "bg-slate-100 text-slate-600 ring-slate-500/20";
-  return <span className={`${BASE} ${style}`}>{LIBELLES_PRIORITE[priorite]}</span>;
+  return <Statut {...STYLES_PRIORITE[priorite]}>{LIBELLES_PRIORITE[priorite]}</Statut>;
 }
 
 export function BadgeActif({ actif }: { actif: boolean }) {
-  return actif ? (
-    <span className={`${BASE} bg-emerald-50 text-emerald-700 ring-emerald-600/20`}>Actif</span>
-  ) : (
-    <span className={`${BASE} bg-slate-100 text-slate-500 ring-slate-500/20`}>Inactif</span>
-  );
+  return actif ? <Statut ton="vert">Actif</Statut> : <Statut ton="gris">Inactif</Statut>;
 }
 
 // ---------- Réservations ----------
-const STYLES_RESERVATION: Record<StatutReservation, string> = {
-  confirmee: "bg-brand-50 text-brand-700 ring-brand-600/20",
-  honoree: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  annulee: "bg-slate-100 text-slate-500 ring-slate-500/20 line-through",
-  non_honoree: "bg-amber-50 text-amber-800 ring-amber-600/30",
+const STYLES_RESERVATION: Record<StatutReservation, { ton: Ton; signale?: boolean; className?: string }> = {
+  confirmee: { ton: "bleu" },
+  honoree: { ton: "vert" },
+  annulee: { ton: "gris", className: "line-through" },
+  non_honoree: { ton: "ambre", signale: true },
 };
 
 export function BadgeReservation({ statut }: { statut: StatutReservation }) {
-  return <span className={`${BASE} ${STYLES_RESERVATION[statut]}`}>{LIBELLES_STATUT_RESERVATION[statut]}</span>;
+  return <Statut {...STYLES_RESERVATION[statut]}>{LIBELLES_STATUT_RESERVATION[statut]}</Statut>;
 }
