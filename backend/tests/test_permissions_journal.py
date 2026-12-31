@@ -38,14 +38,16 @@ def test_commandes_icacls_sans_casser_les_fichiers(protection: Path, monkeypatch
 
     monkeypatch.setattr(config.subprocess, "run", faux_run)
     assert config.proteger_dossier_donnees() is True
-    racine_cmd, contenu_cmd = appels
+    takeown_cmd, reset_racine_cmd, racine_cmd, contenu_cmd = appels
+    assert takeown_cmd[0].endswith("takeown.exe") and takeown_cmd[2] == str(protection)
+    assert reset_racine_cmd[1] == str(protection) and "/reset" in reset_racine_cmd
     assert "/inheritance:r" in racine_cmd and "/T" not in racine_cmd
     assert contenu_cmd[1] == str(protection / "*") and "/reset" in contenu_cmd and "/T" in contenu_cmd
     marqueur = config.dossier_config() / ".permissions"
     assert marqueur.read_text(encoding="utf-8") == f"{config.VERSION_PERMISSIONS}|{protection}"
     # Idempotent : plus aucun appel au lancement suivant.
     assert config.proteger_dossier_donnees() is False
-    assert len(appels) == 2
+    assert len(appels) == 4
 
 
 @windows
@@ -57,7 +59,7 @@ def test_ancien_marqueur_relance_la_reparation(protection: Path, monkeypatch: py
         lambda c, **_kw: appels.append(c) or subprocess.CompletedProcess(c, 0, "", ""),
     )
     assert config.proteger_dossier_donnees() is True
-    assert len(appels) == 2
+    assert len(appels) == 4
 
 
 @windows

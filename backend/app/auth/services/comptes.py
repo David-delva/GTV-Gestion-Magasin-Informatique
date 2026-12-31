@@ -1,19 +1,20 @@
 """Comptes : connexion, création, modification, rôles par secteur, mots de passe."""
 from __future__ import annotations
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, update, select
 from sqlalchemy.orm import Session
 
-from app.auth.models import Compte, RoleCompte
+from app.auth.models import CodeRecuperation, Compte, RoleCompte
 from app.auth.schemas import CompteCreate, CompteOut, CompteUpdate, MoiOut, RolesSecteurs
 from app.auth.services import parametres, sessions, verrous
 from app.auth.services.journal import journaliser
+from app.auth.services.verrou_global import VERROU
 from app.bases import utcnow
 from app.core.commun import paginer
 from app.core.errors import ErreurMetier, Introuvable
 from app.core.journal import Operateur, differences
 from app.core.permissions import SECTEURS, permissions_de
-from app.core.security import hash_password, verify_password
+from app.core.security import HACHAGE_FICTIF, hash_password, verify_password
 from app.core.commun import appliquer_tri
 
 MESSAGE_LOGIN = "Identifiants invalides ou compte non autorisé."
@@ -56,38 +57,60 @@ def a_un_acces(c: Compte) -> bool:
     return c.super_admin or bool(c.roles)
 
 
+def cle_verrou_login(email: str) -> str:
+    # Préfixé pour qu'aucune adresse saisie ne puisse retomber sur la clé de verrou de récupération
+    # (ou une autre clé interne) et la bloquer depuis l'écran de connexion.
+    return f"login:{email.strip().lower()}"
+
+
+def _invalider_codes_recuperation(db: Session, compte_id: int) -> None:
+    """Empêche un code de récupération émis plus tôt de resservir après un changement de mot de
+    passe, une rétrogradation ou une désactivation du compte."""
+    db.execute(
+        update(CodeRecuperation)
+        .where(CodeRecuperation.compte_id == compte_id, CodeRecuperation.utilise_le.is_(None))
+        .values(utilise_le=utcnow())
+    )
+
+
 def authentifier(db: Session, email: str, mot_de_passe: str) -> tuple[Compte, str]:
     """Vérifie les identifiants et ouvre une session. Message générique en cas d'échec.
 
     Compteur d'échecs persistant : après N échecs dans la fenêtre, l'identifiant est bloqué (429).
+    Verrouillée : une seule opération sur les identifiants s'exécute à la fois dans le processus,
+    ce qui évite qu'une connexion en cours ne survive à une réinitialisation de mot de passe lancée
+    entre-temps.
     """
-    restant = verrous.secondes_restantes(db, email)
-    if restant:
-        raise ErreurMetier(verrous.message_blocage(restant), 429)
-    compte = par_email(db, email)
-    if (
-        compte is None
-        or not compte.actif
-        or not a_un_acces(compte)
-        or not verify_password(mot_de_passe, compte.password_hash)
-    ):
-        bloque = verrous.enregistrer_echec(db, email)
-        cible = email.strip().lower()[:150]
-        journaliser(db, None, "CONNEXION_ECHEC", "compte", compte.id if compte else None, {"email": cible}, nom=cible)
-        if bloque:
-            journaliser(db, None, "COMPTE_BLOQUE", "compte", compte.id if compte else None,
-                        {"email": cible, "duree": f"{verrous.duree_blocage_minutes(db)} min"}, nom=cible)
+    with VERROU:
+        cle = cle_verrou_login(email)
+        restant = verrous.secondes_restantes(db, cle)
+        if restant:
+            raise ErreurMetier(verrous.message_blocage(restant), 429)
+        compte = par_email(db, email)
+        eligible = bool(compte is not None and compte.actif and a_un_acces(compte) and compte.password_hash)
+        # Le hachage de référence est toujours vérifié (compte éligible ou non) pour que le délai de
+        # réponse ne révèle pas si l'adresse correspond à un compte actif.
+        hash_a_verifier = compte.password_hash if eligible else HACHAGE_FICTIF
+        mot_de_passe_ok = verify_password(mot_de_passe, hash_a_verifier)
+        if not eligible or not mot_de_passe_ok:
+            bloque = verrous.enregistrer_echec(db, cle)
+            cible = email.strip().lower()[:150]
+            journaliser(db, None, "CONNEXION_ECHEC", "compte", compte.id if compte else None,
+                        {"email": cible}, nom=cible)
+            if bloque:
+                journaliser(db, None, "COMPTE_BLOQUE", "compte", compte.id if compte else None,
+                            {"email": cible, "duree": f"{verrous.duree_blocage_minutes(db)} min"}, nom=cible)
+            db.commit()
+            if bloque:
+                raise ErreurMetier(verrous.message_blocage(verrous.duree_blocage_minutes(db) * 60), 429)
+            raise ErreurMetier(MESSAGE_LOGIN, 401)
+        verrous.reinitialiser(db, cle)
+        compte.derniere_connexion = utcnow()
+        jeton = sessions.ouvrir(db, compte)
+        journaliser(db, compte, "CONNEXION", "compte", compte.id)
         db.commit()
-        if bloque:
-            raise ErreurMetier(verrous.message_blocage(verrous.duree_blocage_minutes(db) * 60), 429)
-        raise ErreurMetier(MESSAGE_LOGIN, 401)
-    verrous.reinitialiser(db, email)
-    compte.derniere_connexion = utcnow()
-    jeton = sessions.ouvrir(db, compte)
-    journaliser(db, compte, "CONNEXION", "compte", compte.id)
-    db.commit()
-    db.refresh(compte)
-    return compte, jeton
+        db.refresh(compte)
+        return compte, jeton
 
 
 def _verifier_email(db: Session, email: str, exclure_id: int | None = None) -> None:
@@ -174,78 +197,117 @@ def _nb_super_admins_actifs(db: Session, exclure_id: int | None = None) -> int:
 
 
 def modifier(db: Session, compte_id: int, data: CompteUpdate, operateur: Operateur) -> CompteOut:
-    c = get(db, compte_id)
-    champs = data.model_dump(exclude_unset=True)
-    for cle in ("nom_complet", "email", "super_admin", "actif"):
-        if cle in champs and champs[cle] is None:
-            del champs[cle]
-    roles = data.roles if "roles" in champs and data.roles is not None else None
-    champs.pop("roles", None)
+    with VERROU:
+        c = get(db, compte_id)
+        champs = data.model_dump(exclude_unset=True)
+        for cle in ("nom_complet", "email", "super_admin", "actif"):
+            if cle in champs and champs[cle] is None:
+                del champs[cle]
+        roles = data.roles if "roles" in champs and data.roles is not None else None
+        champs.pop("roles", None)
 
-    if c.id == operateur.id:
-        if champs.get("actif") is False:
-            raise ErreurMetier("Vous ne pouvez pas désactiver votre propre compte.")
-        if champs.get("super_admin") is False:
-            raise ErreurMetier("Vous ne pouvez pas retirer votre propre profil Super Admin.")
-    retire_admin = c.super_admin and (champs.get("super_admin") is False or champs.get("actif") is False)
-    if retire_admin and _nb_super_admins_actifs(db, exclure_id=c.id) == 0:
-        raise ErreurMetier("Il doit rester au moins un Super Admin actif.")
-    if "email" in champs:
-        _verifier_email(db, champs["email"], exclure_id=c.id)
+        if c.id == operateur.id:
+            if champs.get("actif") is False:
+                raise ErreurMetier("Vous ne pouvez pas désactiver votre propre compte.")
+            if champs.get("super_admin") is False:
+                raise ErreurMetier("Vous ne pouvez pas retirer votre propre profil Super Admin.")
+        retire_admin = c.super_admin and (champs.get("super_admin") is False or champs.get("actif") is False)
+        if retire_admin and _nb_super_admins_actifs(db, exclure_id=c.id) == 0:
+            raise ErreurMetier("Il doit rester au moins un Super Admin actif.")
+        if champs.get("super_admin") is True and not c.super_admin and c.doit_changer_mdp:
+            # Le mot de passe provisoire a été choisi par qui a créé ou réinitialisé ce compte
+            # (un administrateur de secteur moins privilégié) : la promotion ne doit pas rendre ce
+            # mot de passe valable pour un Super Admin tant qu'il n'a pas été remplacé.
+            raise ErreurMetier(
+                "Cette personne doit d'abord se connecter et changer son mot de passe provisoire "
+                "avant de devenir Super Admin. Attribuez-lui un nouveau mot de passe provisoire si "
+                "besoin, puis promouvez-la après son premier changement.", 409,
+            )
+        if "email" in champs:
+            _verifier_email(db, champs["email"], exclure_id=c.id)
 
-    droits_avant = _libelle_roles(c.super_admin, roles_de(c))
-    avant = {k: getattr(c, k) for k in champs}
-    for cle, valeur in champs.items():
-        setattr(c, cle, valeur)
-    if roles is not None:
-        _appliquer_roles(c, roles)
-    if not c.super_admin and not c.roles:
-        raise ErreurMetier("Un compte doit garder au moins un rôle ou le profil Super Admin.")
-    if champs.get("actif") is True:
-        c.motif_desactivation = None
-    db.flush()
-    droits_apres = _libelle_roles(c.super_admin, roles_de(c))
+        droits_avant = _libelle_roles(c.super_admin, roles_de(c))
+        avant = {k: getattr(c, k) for k in champs}
+        for cle, valeur in champs.items():
+            setattr(c, cle, valeur)
+        if roles is not None:
+            _appliquer_roles(c, roles)
+        if not c.super_admin and not c.roles:
+            raise ErreurMetier("Un compte doit garder au moins un rôle ou le profil Super Admin.")
+        if champs.get("actif") is True:
+            c.motif_desactivation = None
+        db.flush()
+        droits_apres = _libelle_roles(c.super_admin, roles_de(c))
 
-    modifs = differences(avant, champs)
-    modifs.pop("super_admin", None)
-    if modifs:
-        action = "COMPTE_MODIFIE"
-        if "actif" in modifs:
-            action = "COMPTE_REACTIVE" if c.actif else "COMPTE_DESACTIVE"
-        journaliser(db, operateur, action, "compte", c.id, {"nom": c.nom_complet, **modifs})
-    if droits_avant != droits_apres:
-        journaliser(db, operateur, "DROITS_MODIFIES", "compte", c.id,
-                    {"nom": c.nom_complet, "droits": f"{droits_avant} → {droits_apres}"})
-    if droits_avant != droits_apres or champs.get("actif") is False or "email" in modifs:
-        # Les droits ont changé : les sessions ouvertes doivent être reprises.
-        sessions.revoquer_compte(db, c.id)
-    db.commit()
-    db.refresh(c)
-    return vers_out(c)
+        modifs = differences(avant, champs)
+        modifs.pop("super_admin", None)
+        if modifs:
+            action = "COMPTE_MODIFIE"
+            if "actif" in modifs:
+                action = "COMPTE_REACTIVE" if c.actif else "COMPTE_DESACTIVE"
+            journaliser(db, operateur, action, "compte", c.id, {"nom": c.nom_complet, **modifs})
+        if droits_avant != droits_apres:
+            journaliser(db, operateur, "DROITS_MODIFIES", "compte", c.id,
+                        {"nom": c.nom_complet, "droits": f"{droits_avant} → {droits_apres}"})
+        if droits_avant != droits_apres or champs.get("actif") is False or "email" in modifs:
+            # Les droits ont changé : les sessions ouvertes doivent être reprises.
+            sessions.revoquer_compte(db, c.id)
+        if retire_admin or champs.get("actif") is False:
+            # Le profil Super Admin est retiré ou le compte désactivé : un code de récupération
+            # encore valable ne doit pas permettre de reprendre la main sur le compte.
+            _invalider_codes_recuperation(db, c.id)
+        db.commit()
+        db.refresh(c)
+        return vers_out(c)
 
 
 def mot_de_passe_provisoire(db: Session, compte_id: int, nouveau: str, operateur: Operateur) -> None:
-    c = get(db, compte_id)
-    c.password_hash = hash_password(nouveau)
-    c.doit_changer_mdp = c.id != operateur.id
-    verrous.reinitialiser(db, c.email)
-    if c.id != operateur.id:
-        sessions.revoquer_compte(db, c.id)
-    journaliser(db, operateur, "MDP_REINITIALISE", "compte", c.id, {"nom": c.nom_complet})
-    db.commit()
+    with VERROU:
+        c = get(db, compte_id)
+        c.password_hash = hash_password(nouveau)
+        c.doit_changer_mdp = c.id != operateur.id
+        verrous.reinitialiser(db, cle_verrou_login(c.email))
+        # Un code de récupération émis avant ce mot de passe ne doit pas permettre de le remplacer
+        # de nouveau : il est invalidé que la cible soit soi-même ou un autre compte.
+        _invalider_codes_recuperation(db, c.id)
+        if c.id != operateur.id:
+            sessions.revoquer_compte(db, c.id)
+        else:
+            # Réinitialisation de son propre mot de passe depuis la page Comptes : on garde la
+            # session courante ouverte, mais toute autre session (jeton volé) est révoquée.
+            session_id = getattr(operateur, "session_id", None)
+            sessions.revoquer_compte(db, c.id, sauf_session=session_id)
+        journaliser(db, operateur, "MDP_REINITIALISE", "compte", c.id, {"nom": c.nom_complet})
+        db.commit()
 
 
 def changer_mon_mot_de_passe(db: Session, compte_id: int, session_id: int, ancien: str, nouveau: str) -> Compte:
-    c = get(db, compte_id)
-    if not verify_password(ancien, c.password_hash):
-        raise ErreurMetier("Mot de passe actuel incorrect.")
-    if ancien == nouveau:
-        raise ErreurMetier("Le nouveau mot de passe doit être différent de l'actuel.")
-    c.password_hash = hash_password(nouveau)
-    c.doit_changer_mdp = False
-    c.motif_desactivation = None
-    sessions.revoquer_compte(db, c.id, sauf_session=session_id)
-    journaliser(db, c, "MDP_CHANGE", "compte", c.id)
-    db.commit()
-    db.refresh(c)
-    return c
+    with VERROU:
+        c = get(db, compte_id)
+        cle = f"mdp:{compte_id}"
+        restant = verrous.secondes_restantes(db, cle)
+        if restant:
+            raise ErreurMetier(verrous.message_blocage(restant), 429)
+        if not verify_password(ancien, c.password_hash):
+            bloque = verrous.enregistrer_echec(db, cle)
+            journaliser(db, c, "MDP_CHANGE_ECHEC", "compte", c.id)
+            db.commit()
+            if bloque:
+                # Beaucoup d'essais sur le mot de passe actuel depuis cette session : on la révoque,
+                # comme un verrouillage de connexion le ferait pour un mot de passe deviné.
+                sessions.revoquer_compte(db, c.id)
+                db.commit()
+                raise ErreurMetier(verrous.message_blocage(verrous.duree_blocage_minutes(db) * 60), 429)
+            raise ErreurMetier("Mot de passe actuel incorrect.")
+        if ancien == nouveau:
+            raise ErreurMetier("Le nouveau mot de passe doit être différent de l'actuel.")
+        c.password_hash = hash_password(nouveau)
+        c.doit_changer_mdp = False
+        c.motif_desactivation = None
+        verrous.reinitialiser(db, cle)
+        _invalider_codes_recuperation(db, c.id)
+        sessions.revoquer_compte(db, c.id, sauf_session=session_id)
+        journaliser(db, c, "MDP_CHANGE", "compte", c.id)
+        db.commit()
+        db.refresh(c)
+        return c

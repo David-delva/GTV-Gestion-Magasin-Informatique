@@ -189,6 +189,21 @@ def creer_arborescence() -> None:
 VERSION_PERMISSIONS = 2
 
 
+def icacls_exe() -> str:
+    """Chemin absolu de icacls.exe dans System32.
+
+    Un exécutable du même nom posé dans le dossier de l'application (version portable) ou le
+    dossier courant serait sinon trouvé par Windows avant System32 et exécuté à sa place.
+    """
+    if os.name != "nt":
+        return "icacls"
+    import ctypes
+
+    tampon = ctypes.create_unicode_buffer(260)
+    ctypes.windll.kernel32.GetSystemDirectoryW(tampon, len(tampon))
+    return str(Path(tampon.value) / "icacls.exe")
+
+
 def proteger_dossier_donnees() -> bool:
     """Restreint l'accès à la racine des données : utilisateur courant, SYSTEM et Administrateurs.
 
@@ -217,15 +232,31 @@ def proteger_dossier_donnees() -> bool:
     #    l'utilisateur (plantage au démarrage sur logs\gtvgestion.log).
     # 2. Contenu : /reset remet chaque élément en héritage pur depuis la racine (répare aussi les
     #    fichiers abîmés par l'ancienne procédure).
+    icacls = icacls_exe()
+    # Le dossier peut avoir été créé par un autre compte (relocation manuelle vers un dossier déjà
+    # préparé) : takeown en fait d'abord prendre possession au compte courant. Sans succès (compte
+    # non administrateur, par exemple), la suite échoue proprement comme avant.
+    takeown = str(Path(icacls).with_name("takeown.exe"))
+    try:
+        subprocess.run(
+            [takeown, "/F", str(racine)], capture_output=True, text=True, timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
     commandes = [
+        # /reset d'abord : efface toute entrée explicite déjà posée par un autre compte sur la
+        # racine elle-même, avant de ne garder que les trois comptes voulus ci-dessous. Sans ce
+        # passage, /grant:r ajoute nos droits sans jamais retirer ceux déjà présents.
+        [icacls, str(racine), "/reset", "/Q"],
         [
-            "icacls", str(racine), "/inheritance:r",
+            icacls, str(racine), "/inheritance:r",
             "/grant:r", f"{compte}:(OI)(CI)F",
             "/grant:r", "*S-1-5-18:(OI)(CI)F",
             "/grant:r", "*S-1-5-32-544:(OI)(CI)F",
             "/Q",
         ],
-        ["icacls", str(racine / "*"), "/reset", "/T", "/C", "/Q"],
+        [icacls, str(racine / "*"), "/reset", "/T", "/C", "/Q"],
     ]
     for commande in commandes:
         try:

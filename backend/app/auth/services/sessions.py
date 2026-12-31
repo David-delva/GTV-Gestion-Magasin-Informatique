@@ -13,9 +13,6 @@ from app.bases import utcnow
 from app.config import get_settings
 from app.core.security import empreinte_jeton, nouveau_jeton
 
-# Mise à jour de derniere_activite au plus toutes les 30 s (évite une écriture par requête)
-PAS_ACTIVITE = timedelta(seconds=30)
-
 
 @dataclass(frozen=True)
 class SessionValide:
@@ -68,9 +65,9 @@ def valider(db: Session, jeton: str) -> SessionValide:
         session.revoquee = True
         db.commit()
         raise SessionInvalide("Session invalide ou expirée. Veuillez vous reconnecter.")
-    if maintenant - session.derniere_activite >= PAS_ACTIVITE:
-        session.derniere_activite = maintenant
-        db.commit()
+    # derniere_activite n'est pas rafraîchie ici : une requête de fond (sondage, notifications) ne
+    # doit pas compter comme de l'activité, sinon le délai d'inactivité ne s'applique jamais à une
+    # fenêtre restée ouverte. Seul POST /auth/activite (souris, clavier) la prolonge.
     return SessionValide(session_id=session.id, compte=compte)
 
 

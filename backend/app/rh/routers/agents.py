@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
+from app.bases.auth import get_db_auth
 from app.bases.rh import get_db_rh
 from app.core.deps import CompteCourant, exiger
 from app.core.fichiers import TAILLE_MAX
@@ -76,16 +77,17 @@ def modifier(agent_id: int, data: AgentRhUpdate, db: Session = Depends(get_db_rh
 
 
 @router.delete("/{agent_id}", status_code=204)
-def corbeille(agent_id: int, db: Session = Depends(get_db_rh),
+def corbeille(agent_id: int, db: Session = Depends(get_db_rh), db_auth: Session = Depends(get_db_auth),
               operateur: CompteCourant = Depends(exiger("rh.gestion"))) -> Response:
-    svc.mettre_a_la_corbeille(db, agent_id, operateur)
+    svc.mettre_a_la_corbeille(db_auth, db, agent_id, operateur)
     return Response(status_code=204)
 
 
 @router.post("/{agent_id}/sortie", response_model=AgentRhOut)
 def sortir(agent_id: int, data: SortieAgentIn, db: Session = Depends(get_db_rh),
+           db_auth: Session = Depends(get_db_auth),
            operateur: CompteCourant = Depends(exiger("rh.gestion"))) -> AgentRhOut:
-    return svc.sortir(db, agent_id, data, operateur)
+    return svc.sortir(db_auth, db, agent_id, data, operateur)
 
 
 @router.post("/{agent_id}/reintegration", response_model=AgentRhOut)

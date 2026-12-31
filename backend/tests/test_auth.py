@@ -228,11 +228,12 @@ def test_blocage_persiste_apres_redemarrage(client, racine):
 
 def test_blocage_expire(client, db_auth):
     from app.auth.models import VerrouConnexion
+    from app.auth.services.comptes import cle_verrou_login
     from app.bases import utcnow
 
     for _ in range(5):
         client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": "mauvais"})
-    verrou = db_auth.get(VerrouConnexion, ADMIN_EMAIL)
+    verrou = db_auth.get(VerrouConnexion, cle_verrou_login(ADMIN_EMAIL))
     assert verrou is not None and verrou.bloque_jusqu is not None
     verrou.bloque_jusqu = utcnow() - timedelta(seconds=1)
     db_auth.commit()

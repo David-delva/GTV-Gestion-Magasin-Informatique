@@ -5,6 +5,7 @@ Dates converties à l'heure de Libreville, montants en FCFA, en-têtes figés av
 from __future__ import annotations
 
 import io
+import re
 from collections.abc import Iterable, Sequence
 from datetime import date, datetime
 from typing import Any
@@ -47,6 +48,16 @@ _ENTETE_POLICE = Font(bold=True, color="FFFFFF")
 _ENTETE_FOND = PatternFill("solid", fgColor="1E3A8A")
 _TITRE_POLICE = Font(bold=True, size=14)
 
+# Caractères de contrôle que la norme XML (donc openpyxl) refuse dans une cellule texte
+_CARACTERES_ILLEGAUX = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _texte_sur(valeur: Any) -> Any:
+    """Texte saisi par un utilisateur : caractères de contrôle retirés (sinon l'export entier plante),
+    et toujours écrit comme chaîne, jamais comme formule (un texte commençant par '=', '+', '-' ou '@'
+    serait sinon exécuté comme formule par le tableur à l'ouverture)."""
+    return _CARACTERES_ILLEGAUX.sub("", valeur) if isinstance(valeur, str) else valeur
+
 
 def _local(d: datetime | None) -> datetime | None:
     """Datetime UTC → heure locale naïve (Excel ne gère pas les fuseaux)."""
@@ -76,11 +87,15 @@ def _feuille(
         cellule.fill = _ENTETE_FOND
         cellule.alignment = Alignment(vertical="center")
     largeurs = [len(str(e)) for e in entetes]
-    for valeurs in lignes:
-        ws.append(list(valeurs))
+    for valeurs_brutes in lignes:
+        valeurs = [_texte_sur(v) for v in valeurs_brutes]
+        ws.append(valeurs)
         rang = ws.max_row
         for i, valeur in enumerate(valeurs):
             cellule = ws.cell(row=rang, column=i + 1)
+            if isinstance(valeur, str):
+                # Toujours du texte, jamais une formule (sinon openpyxl écrit '=...' comme formule).
+                cellule.data_type = "s"
             if i in formats:
                 cellule.number_format = formats[i]
             elif isinstance(valeur, datetime):

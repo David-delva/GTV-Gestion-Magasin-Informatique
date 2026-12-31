@@ -28,6 +28,12 @@ def verify_password(mot_de_passe: str, password_hash: str | None) -> bool:
         return False
 
 
+# Hachage de référence utilisé quand il n'y a pas de compte ou code éligible, pour que le rejet
+# coûte le même temps bcrypt qu'une vérification réelle (sinon le délai de réponse révèle si le
+# compte ou le code existe).
+HACHAGE_FICTIF = hash_password("mot-de-passe-fictif-delai-constant")
+
+
 def nouveau_jeton() -> str:
     """Jeton de session aléatoire (256 bits) remis au client ; seule son empreinte est stockée."""
     return secrets.token_urlsafe(32)

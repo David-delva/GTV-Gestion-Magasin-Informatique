@@ -243,7 +243,7 @@ def scanner(db: Session, ref: str, data: ScanInventaireIn, operateur: Operateur)
     return ScanInventaireOut(deja_scanne=False, message=message, ligne=ligne, resume=resume(db, ref))
 
 
-def annuler_pointage(db: Session, ref: str, materiel_id: int) -> InventaireResume:
+def annuler_pointage(db: Session, ref: str, materiel_id: int, operateur: Operateur | None) -> InventaireResume:
     _, cloture = _session(db, ref)
     if cloture is not None:
         raise ErreurMetier("Cet inventaire est clôturé.")
@@ -252,6 +252,9 @@ def annuler_pointage(db: Session, ref: str, materiel_id: int) -> InventaireResum
     )
     if inv is None:
         raise Introuvable("Ce matériel n'a pas été pointé.")
+    m = db.get(Materiel, materiel_id)
+    journaliser(db, operateur, "INVENTAIRE_ANNULATION", "inventaire", ref,
+                {"reference": m.reference if m else materiel_id})
     db.delete(inv)
     db.commit()
     return resume(db, ref)

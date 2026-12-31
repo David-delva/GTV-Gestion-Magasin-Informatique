@@ -1,6 +1,7 @@
 """Dossiers des agents : liste, fiche, historique, sortie des effectifs, corbeille."""
 from __future__ import annotations
 
+import logging
 from datetime import date
 
 from sqlalchemy import Select, func, or_, select
@@ -14,6 +15,8 @@ from app.rh.models import Agent, Contrat, Document, Evenement, Poste, Service
 from app.rh.schemas import AgentRhIn, AgentRhOut, AgentRhResume, AgentRhUpdate, EvenementOut, SortieAgentIn
 from app.rh.services import reglages
 from app.rh.services.journal import journaliser
+
+logger = logging.getLogger(__name__)
 
 LIBELLES_STATUT = {
     "fonctionnaire": "Fonctionnaire", "contractuel": "Contractuel", "pigiste": "Pigiste", "stagiaire": "Stagiaire",
@@ -193,7 +196,21 @@ def _refuser_si_chef(db: Session, a: Agent) -> None:
         raise ErreurMetier(f"{a.nom_complet} est chef de : {', '.join(diriges)}. Désignez d'abord un autre chef.")
 
 
-def sortir(db: Session, agent_id: int, data: SortieAgentIn, operateur: Operateur) -> AgentRhOut:
+def _desactiver_compte_lie(db_auth: Session, a: Agent, operateur: Operateur) -> None:
+    """Un départ ou une mise à la corbeille ne doit pas laisser actif le compte applicatif relié,
+    sinon la personne garde ses droits RH (mot de passe connu ou session ouverte) après son départ."""
+    if a.compte_id is None:
+        return
+    from app.auth.schemas import CompteUpdate
+    from app.auth.services import comptes as svc_comptes
+
+    try:
+        svc_comptes.modifier(db_auth, a.compte_id, CompteUpdate(actif=False), operateur)
+    except ErreurMetier:
+        logger.warning("Compte %s lié à l'agent %s non désactivé automatiquement.", a.compte_id, a.id)
+
+
+def sortir(db_auth: Session, db: Session, agent_id: int, data: SortieAgentIn, operateur: Operateur) -> AgentRhOut:
     a = get(db, agent_id)
     if not a.actif:
         raise ErreurMetier("Cet agent est déjà sorti des effectifs.")
@@ -205,6 +222,7 @@ def sortir(db: Session, agent_id: int, data: SortieAgentIn, operateur: Operateur
     journaliser(db, operateur, "AGENT_SORTI", "agent", a.id,
                 {"nom": a.nom_complet, "date": data.date_sortie, "motif": data.motif})
     db.commit()
+    _desactiver_compte_lie(db_auth, a, operateur)
     return vers_out(db, a)
 
 
@@ -221,13 +239,14 @@ def reintegrer(db: Session, agent_id: int, operateur: Operateur) -> AgentRhOut:
     return vers_out(db, a)
 
 
-def mettre_a_la_corbeille(db: Session, agent_id: int, operateur: Operateur) -> None:
+def mettre_a_la_corbeille(db_auth: Session, db: Session, agent_id: int, operateur: Operateur) -> None:
     a = get(db, agent_id)
     _refuser_si_chef(db, a)
     a.supprime_le = utcnow()
     a.supprime_par = operateur.nom_complet
     journaliser(db, operateur, "CORBEILLE_AJOUT", "agent", a.id, {"nom": a.nom_complet})
     db.commit()
+    _desactiver_compte_lie(db_auth, a, operateur)
 
 
 def historique(db: Session, agent_id: int) -> list[EvenementOut]:

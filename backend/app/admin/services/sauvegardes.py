@@ -25,6 +25,7 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
 import tempfile
 import threading
 import time
@@ -107,6 +108,12 @@ def _journaliser(operateur: Operateur | None, action: str, entite_id: str | None
     with AUTH.session() as db:
         journaliser(db, operateur, action, "sauvegarde", entite_id, details, nom=_nom_operateur(operateur))
         db.commit()
+
+
+def journaliser_telechargement(operateur: Operateur | None, nom: str) -> None:
+    """La sauvegarde complète (mots de passe hachés, documents RH inclus) quitte l'application :
+    un téléchargement doit laisser une trace, comme la suppression en laisse déjà une."""
+    _journaliser(operateur, "SAUVEGARDE_TELECHARGEE", nom, {"type": vers_type(nom)})
 
 
 def _nouveau_nom(type_: TypeSauvegarde) -> Path:
@@ -358,6 +365,39 @@ def dossier_externe(destination: str | None = None) -> Path | None:
     return Path(destination) / SOUS_DOSSIER_EXTERNE if destination else None
 
 
+def _restreindre_acl_externe(dossier: Path) -> None:
+    """Limite la lecture du dossier de copie externe au compte courant, SYSTEM et Administrateurs.
+
+    Sans ceci, un autre compte Windows qui a préparé ce dossier avant que l'administrateur ne le
+    choisisse comme destination (ou qui a des droits hérités dessus) pourrait lire les sauvegardes,
+    qui contiennent les mots de passe hachés de tous les comptes. Sans effet si la destination n'a
+    pas d'ACL NTFS (clé FAT/exFAT, certains partages réseau) : l'échec de icacls est alors ignoré,
+    comme pour le reste de cette fonction.
+    """
+    if os.name != "nt":
+        return
+    from app.config import icacls_exe
+
+    utilisateur = os.environ.get("USERNAME", "")
+    domaine = os.environ.get("USERDOMAIN", "")
+    if not utilisateur:
+        return
+    compte = f"{domaine}\\{utilisateur}" if domaine else utilisateur
+    try:
+        subprocess.run(
+            [
+                icacls_exe(), str(dossier), "/inheritance:r",
+                "/grant:r", f"{compte}:(OI)(CI)F",
+                "/grant:r", "*S-1-5-18:(OI)(CI)F",
+                "/grant:r", "*S-1-5-32-544:(OI)(CI)F",
+                "/Q",
+            ],
+            capture_output=True, timeout=30, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def copier_vers_externe(chemin: Path, operateur: Operateur | None = None) -> bool | None:
     """Copie vérifiée vers la destination externe. None si aucune destination n'est configurée."""
     cible_dossier = dossier_externe()
@@ -368,6 +408,7 @@ def copier_vers_externe(chemin: Path, operateur: Operateur | None = None) -> boo
         if not cible_dossier.parent.is_dir():
             raise OSError(f"destination introuvable ({cible_dossier.parent}) : clé USB ou dossier réseau absent ?")
         cible_dossier.mkdir(exist_ok=True)
+        _restreindre_acl_externe(cible_dossier)
         cible = cible_dossier / chemin.name
         temporaire = cible.with_name(cible.name + ".tmp")
         shutil.copyfile(chemin, temporaire)
@@ -378,6 +419,7 @@ def copier_vers_externe(chemin: Path, operateur: Operateur | None = None) -> boo
         _rotation(cible_dossier)
         etat_copie.update(ok=True, message=f"Copie vérifiée : {cible}")
         logger.info("Copie externe vérifiée : %s", cible)
+        _journaliser(operateur, "SAUVEGARDE_COPIEE", chemin.name, {"destination": str(cible_dossier)})
     except OSError as exc:
         etat_copie.update(ok=False, message=f"Copie externe impossible : {exc}")
         logger.warning("Copie externe impossible : %s", exc)
@@ -554,15 +596,24 @@ def renommer(source: Path, cible: Path) -> None:
 
 
 def _remettre_en_place(racine: Path, ancien: Path, deplaces: list[str], horodatage: str) -> None:
-    """Remet data/ et files/ d'origine (conservés dans `ancien`) à leur place."""
+    """Remet data/ et files/ d'origine (conservés dans `ancien`) à leur place.
+
+    Seul un nom présent dans `deplaces` a un original dans `ancien` : lui seul est restauré depuis
+    `ancien`. Un nom absent de `deplaces` n'a jamais été déplacé par la bascule (son renommage initial
+    a échoué, ou le dossier n'existait pas avant) ; s'il existe tout de même ici, c'est que la bascule
+    l'a créé ou y a installé les nouvelles données, jamais l'original à protéger : il est seulement
+    écarté, sans jamais toucher `ancien/nom` pour ce nom.
+    """
     fermer_tout()
     rebut = racine / f".echec_{horodatage}"
     rebut.mkdir(exist_ok=True)
     for nom in ("data", "files"):
-        if (racine / nom).exists():
+        if nom in deplaces:
+            if (racine / nom).exists():
+                renommer(racine / nom, rebut / nom)
+            renommer(ancien / nom, racine / nom)
+        elif (racine / nom).exists():
             renommer(racine / nom, rebut / nom)
-    for nom in deplaces:
-        renommer(ancien / nom, racine / nom)
     shutil.rmtree(rebut, ignore_errors=True)
     shutil.rmtree(ancien, ignore_errors=True)
     initialiser_tout()
@@ -655,6 +706,11 @@ def basculer(preparation: Path, operateur: Operateur | None, origine: str, actio
 def restaurer(archive: Path, operateur: Operateur | None = None, origine: str | None = None) -> ResultatRestauration:
     origine = origine or archive.name
     with Operation():
+        # L'archive peut avoir mis longtemps à arriver (gros fichier) : la session vérifiée par la
+        # dépendance de la route, avant cette réception, peut avoir été révoquée entre-temps.
+        from app.core.deps import reverifier
+
+        reverifier(operateur, "admin.sauvegardes")  # type: ignore[arg-type]
         preparation = Path(tempfile.mkdtemp(dir=get_data_dir(), prefix=".preparation_"))
         try:
             controles = verifier_archive(archive, preparation)

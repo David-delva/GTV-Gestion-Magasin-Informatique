@@ -316,9 +316,11 @@ def _reparer_droits(chemin: Path) -> None:
     if sys.platform == "win32":
         import subprocess
 
+        from app.config import icacls_exe
+
         try:
             subprocess.run(
-                ["icacls", str(chemin), "/reset", "/Q"], capture_output=True, timeout=30,
+                [icacls_exe(), str(chemin), "/reset", "/Q"], capture_output=True, timeout=30,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
         except (OSError, subprocess.SubprocessError):

@@ -18,3 +18,5 @@ data/
 backend/data/
 *.db
 *.log
+# Documents de soutenance (données personnelles réelles, jamais dans ce dépôt public)
+docs/soutenance/

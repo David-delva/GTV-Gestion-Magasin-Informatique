@@ -56,7 +56,22 @@ def detecter_format(donnees: bytes) -> str | None:
     return None
 
 
+# Extensions acceptées comme correspondant déjà au format détecté (pas de doublon ajouté)
+EXTENSIONS_EQUIVALENTES = {"jpg": {"jpg", "jpeg"}}
+
+
 def nom_affiche(nom: str | None, fmt: str) -> str:
-    """Nom d'origine débarrassé des caractères interdits (affiché et proposé au téléchargement)."""
-    nom = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", "_", (nom or "").strip())[:150]
-    return nom or f"document.{fmt}"
+    """Nom d'origine débarrassé des caractères interdits (affiché et proposé au téléchargement).
+
+    L'extension finale doit toujours correspondre au format réel détecté dans le contenu (fmt) :
+    sinon un .bat ou .vbs téléversé comme texte serait proposé au téléchargement sous ce nom, et
+    Windows l'exécuterait au double-clic au lieu de l'ouvrir comme texte.
+    """
+    nom = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", "_", (nom or "").strip())[:150].rstrip(" .")
+    if not nom:
+        return f"document.{fmt}"
+    extensions_ok = {fmt, *EXTENSIONS_EQUIVALENTES.get(fmt, set())}
+    extension_actuelle = nom.rsplit(".", 1)[-1].lower() if "." in nom else ""
+    if extension_actuelle not in extensions_ok:
+        nom = f"{nom}.{fmt}"
+    return nom

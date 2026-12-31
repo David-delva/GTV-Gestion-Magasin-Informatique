@@ -24,7 +24,7 @@ def _nettoyer(valeur: str | None) -> str | None:
 # ---------- Catégories ----------
 class CategorieIn(BaseModel):
     nom: str = Field(min_length=1, max_length=100)
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=4000)
     # Vide : préfixe proposé automatiquement à partir du nom
     prefixe: str | None = Field(default=None, max_length=10)
 
@@ -88,7 +88,7 @@ class MaterielCreate(_MaterielChamps):
     modele: str | None = Field(default=None, max_length=100)
     numero_serie: str | None = Field(default=None, max_length=100)
     emplacement: str | None = Field(default=None, max_length=150)
-    notes: str | None = None
+    notes: str | None = Field(default=None, max_length=4000)
 
 
 class MaterielUpdate(_MaterielChamps):
@@ -103,7 +103,7 @@ class MaterielUpdate(_MaterielChamps):
     modele: str | None = Field(default=None, max_length=100)
     numero_serie: str | None = Field(default=None, max_length=100)
     emplacement: str | None = Field(default=None, max_length=150)
-    notes: str | None = None
+    notes: str | None = Field(default=None, max_length=4000)
 
 
 class ReferenceOut(BaseModel):
@@ -172,7 +172,7 @@ class SortieIn(BaseModel):
     # Vide : maintenant. Renseignée : sortie saisie a posteriori (90 jours maximum).
     date_sortie: datetime | None = None
     etat_sortie: EtatSortie = "bon"
-    remarque: str | None = None
+    remarque: str | None = Field(default=None, max_length=4000)
 
     @field_validator("motif")
     @classmethod
@@ -190,7 +190,7 @@ class SortieIn(BaseModel):
 
 class RetourIn(BaseModel):
     etat_retour: EtatRetour
-    remarque: str | None = None
+    remarque: str | None = Field(default=None, max_length=4000)
 
     @field_validator("remarque")
     @classmethod
@@ -391,7 +391,7 @@ class ReservationIn(BaseModel):
     date_debut: datetime
     date_fin: datetime
     materiel_ids: list[int] = Field(min_length=1, max_length=100)
-    remarque: str | None = None
+    remarque: str | None = Field(default=None, max_length=4000)
 
     @field_validator("motif")
     @classmethod

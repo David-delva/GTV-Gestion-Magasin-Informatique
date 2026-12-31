@@ -19,6 +19,7 @@ import type {
   EntreeJournalConsolide,
   EtatConstate,
   EtatInstallationOut,
+  GtvStockDetecteOut,
   EtatMateriel,
   EtatSauvegardesOut,
   ImageMateriel,
@@ -65,6 +66,7 @@ const LONG = 600_000; // sauvegardes, restaurations et imports : plusieurs minut
 // ======================================================================= Authentification
 export const authApi = {
   etatInstallation: async () => (await api.get<EtatInstallationOut>("/auth/etat-installation")).data,
+  gtvstockDetecte: async () => (await api.get<GtvStockDetecteOut>("/auth/gtvstock-detecte")).data,
   installer: async (nom_complet: string, email: string, password: string) =>
     (await api.post<CodeRecuperationOut>("/auth/installation", { nom_complet, email, password })).data,
   importerGtvStockAssistant: async () =>

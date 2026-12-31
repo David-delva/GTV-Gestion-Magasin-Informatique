@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SESSION_EXPIREE, tokenStorage } from "@/api/client";
 import { AuthProvider, useAuth } from "@/auth/AuthContext";
+import { ToastProvider } from "@/components/Toast";
 
 const appels = vi.hoisted(() => ({ logout: [] as string[] }));
 
@@ -40,9 +41,11 @@ function Sonde() {
 function monter(client: QueryClient) {
   render(
     <QueryClientProvider client={client}>
-      <AuthProvider>
-        <Sonde />
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <Sonde />
+        </AuthProvider>
+      </ToastProvider>
     </QueryClientProvider>,
   );
 }

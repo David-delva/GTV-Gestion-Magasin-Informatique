@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.auth.models import VerrouConnexion
@@ -12,6 +13,17 @@ from app.bases import utcnow
 
 def _cle(identifiant: str) -> str:
     return identifiant.strip().lower()[:150]
+
+
+def _purger_perimes(db: Session, maintenant) -> None:
+    """Supprime les verrous dont le blocage est périmé depuis longtemps.
+
+    Un identifiant arbitraire (texte saisi dans le champ e-mail) peut créer une ligne : sans purge,
+    une boucle de connexions avec des adresses différentes ferait grossir la table sans limite.
+    """
+    db.execute(delete(VerrouConnexion).where(
+        VerrouConnexion.bloque_jusqu.isnot(None), VerrouConnexion.bloque_jusqu < maintenant - timedelta(days=1)
+    ))
 
 
 def secondes_restantes(db: Session, identifiant: str) -> int:
@@ -29,6 +41,7 @@ def enregistrer_echec(db: Session, identifiant: str) -> bool:
     seuil = parametres.entier(db, "verrou_echecs")
     fenetre = timedelta(minutes=parametres.entier(db, "verrou_fenetre_minutes"))
     duree = timedelta(minutes=parametres.entier(db, "verrou_duree_minutes"))
+    _purger_perimes(db, maintenant)
     verrou = db.get(VerrouConnexion, cle)
     if verrou is None:
         verrou = VerrouConnexion(identifiant=cle, echecs=0)

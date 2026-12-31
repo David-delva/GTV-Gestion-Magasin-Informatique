@@ -383,6 +383,24 @@ def importer(source: Path, operateur: Operateur | None) -> RapportImport:
         "comptes_importes": [], "comptes_desactives": [],
     }
     with sauvegardes.Operation():
+        if operateur is None:
+            # Assistant de premier lancement (pas encore de compte) : l'installation a pu se
+            # terminer pendant que ce gros fichier était reçu. /auth/installation prend le même
+            # verrou, donc ce contrôle, exécuté après lui, voit son résultat à coup sûr.
+            from app.auth.services import installation
+
+            with AUTH.session() as db:
+                if installation.est_installe(db):
+                    raise ErreurMetier(
+                        "L'application a été installée entre-temps : connectez-vous avec le compte "
+                        "existant pour importer depuis Administration > Sauvegardes.", 409,
+                    )
+        else:
+            # Import authentifié (Super Admin, Administration > Sauvegardes) : même raison, la
+            # session a pu être révoquée pendant la réception du fichier.
+            from app.core.deps import reverifier
+
+            reverifier(operateur, "admin.sauvegardes")  # type: ignore[arg-type]
         if not magasin_vide():
             raise ErreurMetier("La base Magasin contient déjà du matériel, des mouvements ou des emprunteurs : "
                                "l'import de GTV Stock n'est possible que dans une base Magasin vide.", 409)

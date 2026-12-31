@@ -61,7 +61,7 @@ export function SauvegardesPage() {
   const [rapport, setRapport] = useState<RapportImport | null>(null);
 
   const { data, isLoading, error } = useQuery({ queryKey: ["sauvegardes"], queryFn: sauvegardesApi.etat });
-  const installation = useQuery({ queryKey: ["etat-installation"], queryFn: authApi.etatInstallation });
+  const installation = useQuery({ queryKey: ["gtvstock-detecte"], queryFn: authApi.gtvstockDetecte });
 
   const rafraichir = () => queryClient.invalidateQueries({ queryKey: ["sauvegardes"] });
 

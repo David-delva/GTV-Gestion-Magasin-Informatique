@@ -97,6 +97,13 @@ class EtatInstallationOut(BaseModel):
     version: str
 
 
+class GtvStockDetecteOut(BaseModel):
+    """Chemin détecté, réservé au Super Admin une fois l'application installée (voir EtatInstallationOut)."""
+
+    gtvstock_detecte: str | None
+    magasin_vide: bool
+
+
 class InstallationIn(BaseModel):
     nom_complet: str = Field(min_length=1, max_length=150)
     email: str = Field(min_length=3, max_length=150)

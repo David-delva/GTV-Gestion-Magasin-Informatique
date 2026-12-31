@@ -580,6 +580,11 @@ export interface Groupe {
   items: Resultat[];
 }
 
+export interface GtvStockDetecteOut {
+  gtvstock_detecte: string | null;
+  magasin_vide: boolean;
+}
+
 export interface HonorerIn {
   etat_sortie?: "neuf" | "bon" | "usage";
   materiel_ids?: number[] | null;

@@ -46,8 +46,9 @@ def tester_destination(data: DestinationIn) -> dict[str, str]:
     return {"detail": svc.tester_destination(data.destination)}
 
 
-@router.get("/{nom}", dependencies=[Depends(exiger("admin.sauvegardes"))])
-def telecharger(nom: str) -> FileResponse:
+@router.get("/{nom}")
+def telecharger(nom: str, operateur: CompteCourant = Depends(exiger("admin.sauvegardes"))) -> FileResponse:
+    svc.journaliser_telechargement(operateur, nom)
     return FileResponse(svc.chemin(nom), media_type="application/zip", filename=nom)
 
 

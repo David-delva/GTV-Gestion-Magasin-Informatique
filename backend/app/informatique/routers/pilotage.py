@@ -40,7 +40,6 @@ from app.informatique.services import stats as svc_stats
 
 router = APIRouter(tags=["informatique : pilotage"])
 LECTURE = [Depends(exiger("informatique.lecture"))]
-EXPORTS = [Depends(exiger("informatique.exports"))]
 
 
 # ---------- Inventaires ----------
@@ -115,29 +114,46 @@ def _xlsx(contenu: bytes, nom: str) -> Response:
     return piece(contenu, svc_exports.MIME_XLSX, f"{nom}_{svc_exports.horodatage()}.xlsx")
 
 
-@router.get("/exports/equipements.xlsx", dependencies=EXPORTS)
+def _exporter(db: Session, compte: CompteCourant, format_: str, cible: str) -> None:
+    svc_journal.journaliser(db, compte, "EXPORT", cible, None, {"format": format_})
+    db.commit()
+
+
+@router.get("/exports/equipements.xlsx")
 def export_equipements(
     q: str | None = None, etat: EtatEquipement | None = None, type_id: int | None = None,
-    service: str | None = None, ids: str | None = None, db: Session = Depends(get_db),
+    service: str | None = None, ids: str | None = None,
+    compte: CompteCourant = Depends(exiger("informatique.exports")), db: Session = Depends(get_db),
 ) -> Response:
     contenu = svc_exports.xlsx_equipements(db, q=q, etat=etat, type_id=type_id, service=service,
                                            ids=ids_selection(ids))
+    _exporter(db, compte, "Excel", "equipements")
     return _xlsx(contenu, "parc_informatique")
 
 
-@router.get("/exports/affectations.xlsx", dependencies=EXPORTS)
-def export_affectations(en_cours: bool | None = None, db: Session = Depends(get_db)) -> Response:
-    return _xlsx(svc_exports.xlsx_affectations(db, en_cours), "affectations")
+@router.get("/exports/affectations.xlsx")
+def export_affectations(en_cours: bool | None = None,
+                        compte: CompteCourant = Depends(exiger("informatique.exports")),
+                        db: Session = Depends(get_db)) -> Response:
+    contenu = svc_exports.xlsx_affectations(db, en_cours)
+    _exporter(db, compte, "Excel", "affectations")
+    return _xlsx(contenu, "affectations")
 
 
-@router.get("/exports/interventions.xlsx", dependencies=EXPORTS)
-def export_interventions(db: Session = Depends(get_db)) -> Response:
-    return _xlsx(svc_exports.xlsx_interventions(db), "interventions")
+@router.get("/exports/interventions.xlsx")
+def export_interventions(compte: CompteCourant = Depends(exiger("informatique.exports")),
+                         db: Session = Depends(get_db)) -> Response:
+    contenu = svc_exports.xlsx_interventions(db)
+    _exporter(db, compte, "Excel", "interventions")
+    return _xlsx(contenu, "interventions")
 
 
-@router.get("/exports/logiciels.xlsx", dependencies=EXPORTS)
-def export_logiciels(db: Session = Depends(get_db)) -> Response:
-    return _xlsx(svc_exports.xlsx_logiciels(db), "logiciels")
+@router.get("/exports/logiciels.xlsx")
+def export_logiciels(compte: CompteCourant = Depends(exiger("informatique.exports")),
+                     db: Session = Depends(get_db)) -> Response:
+    contenu = svc_exports.xlsx_logiciels(db)
+    _exporter(db, compte, "Excel", "logiciels")
+    return _xlsx(contenu, "logiciels")
 
 
 # ---------- Rapports PDF ----------
@@ -145,6 +161,7 @@ def export_logiciels(db: Session = Depends(get_db)) -> Response:
 def pdf_etat_parc(compte: CompteCourant = Depends(exiger("informatique.exports")), db: Session = Depends(get_db),
                   db_auth: Session = Depends(get_db_auth)) -> Response:
     contenu = svc_pdf.etat_parc(db, parametres.entier(db_auth, "seuil_renouvellement_ans"), auteur=compte.nom_complet)
+    _exporter(db, compte, "PDF", "etat_parc")
     return piece(contenu, MIME_PDF, f"etat_parc_{horodatage_pdf()}.pdf")
 
 
@@ -153,6 +170,7 @@ def pdf_rapport(date_debut: date | None = None, date_fin: date | None = None,
                 compte: CompteCourant = Depends(exiger("informatique.exports")),
                 db: Session = Depends(get_db)) -> Response:
     contenu = svc_pdf.rapport_periode(db, date_debut, date_fin, auteur=compte.nom_complet)
+    _exporter(db, compte, "PDF", "rapport")
     return piece(contenu, MIME_PDF, f"rapport_informatique_{horodatage_pdf()}.pdf")
 
 
@@ -165,6 +183,7 @@ def pdf_equipements(
 ) -> Response:
     contenu = svc_listes_pdf.equipements(db, auteur=compte.nom_complet, q=q, etat=etat, type_id=type_id,
                                          service=service, ids=ids_selection(ids))
+    _exporter(db, compte, "PDF", "equipements")
     return piece(contenu, MIME_PDF, f"parc_informatique_{horodatage_pdf()}.pdf")
 
 
@@ -172,21 +191,24 @@ def pdf_equipements(
 def pdf_affectations(en_cours: bool | None = None, compte: CompteCourant = Depends(exiger("informatique.exports")),
                      db: Session = Depends(get_db)) -> Response:
     contenu = svc_listes_pdf.affectations(db, en_cours, auteur=compte.nom_complet)
+    _exporter(db, compte, "PDF", "affectations")
     return piece(contenu, MIME_PDF, f"affectations_{horodatage_pdf()}.pdf")
 
 
 @router.get("/exports/interventions.pdf")
 def pdf_interventions(compte: CompteCourant = Depends(exiger("informatique.exports")),
                       db: Session = Depends(get_db)) -> Response:
-    return piece(svc_listes_pdf.interventions(db, auteur=compte.nom_complet), MIME_PDF,
-                 f"interventions_{horodatage_pdf()}.pdf")
+    contenu = svc_listes_pdf.interventions(db, auteur=compte.nom_complet)
+    _exporter(db, compte, "PDF", "interventions")
+    return piece(contenu, MIME_PDF, f"interventions_{horodatage_pdf()}.pdf")
 
 
 @router.get("/exports/logiciels.pdf")
 def pdf_logiciels(compte: CompteCourant = Depends(exiger("informatique.exports")),
                   db: Session = Depends(get_db)) -> Response:
-    return piece(svc_listes_pdf.logiciels(db, auteur=compte.nom_complet), MIME_PDF,
-                 f"logiciels_{horodatage_pdf()}.pdf")
+    contenu = svc_listes_pdf.logiciels(db, auteur=compte.nom_complet)
+    _exporter(db, compte, "PDF", "logiciels")
+    return piece(contenu, MIME_PDF, f"logiciels_{horodatage_pdf()}.pdf")
 
 
 # ---------- Tout exporter (archive ZIP) ----------

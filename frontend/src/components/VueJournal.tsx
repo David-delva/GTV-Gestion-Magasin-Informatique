@@ -122,6 +122,7 @@ const LIBELLES_CHAMPS: Record<string, string> = {
 
 const STYLES_ACTION: Record<string, string> = {
   CONNEXION_ECHEC: "bg-orange-100 text-orange-800",
+  MDP_CHANGE_ECHEC: "bg-orange-100 text-orange-800",
   COMPTE_BLOQUE: "bg-red-100 text-red-800",
   RESTAURATION: "bg-red-100 text-red-800",
   MATERIEL_SUPPRIME: "bg-red-100 text-red-800",

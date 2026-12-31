@@ -43,6 +43,7 @@ LIBELLES_ACTIONS: dict[str, str] = {
     "INVENTAIRE_CLOTURE": "Inventaire clôturé",
     "INVENTAIRE_ANNULATION": "Pointage d'inventaire annulé",
     "EXPORT_ARCHIVE": "Export complet (archive ZIP)",
+    "EXPORT": "Export",
 }
 
 
