@@ -66,6 +66,7 @@ class AProposOut(BaseModel):
     versions_schemas: dict[str, int]
     nb_photos: int
     nb_pieces_jointes: int
+    nb_documents_rh: int = 0
     taille_fichiers: int
     nb_sauvegardes: int
     derniere_sauvegarde: datetime | None
@@ -114,7 +115,7 @@ class IndicateursSecurite(BaseModel):
 
 class AlerteOut(BaseModel):
     niveau: Literal["info", "attention", "critique"]
-    secteur: Literal["magasin", "informatique", "securite", "sauvegarde"]
+    secteur: Literal["magasin", "informatique", "rh", "securite", "sauvegarde"]
     message: str
 
 

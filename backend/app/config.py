@@ -4,8 +4,10 @@ Arborescence des données (racine configurable) :
     <racine>\\data\\auth\\gtv_auth.db
     <racine>\\data\\magasin\\gtv_magasin.db
     <racine>\\data\\informatique\\gtv_informatique.db
+    <racine>\\data\\rh\\gtv_rh.db
     <racine>\\files\\magasin\\photos\\<id>\\
     <racine>\\files\\informatique\\pieces_jointes\\<id>\\
+    <racine>\\files\\rh\\documents\\<id>\\
     <racine>\\backups\\   <racine>\\logs\\   <racine>\\config\\
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 APP_NAME = "GTV Gestion"
 APP_DIR_NAME = "GTVGestion"
 FICHIER_EMPLACEMENT = "emplacement.json"
-BASES = ("auth", "magasin", "informatique")
+BASES = ("auth", "magasin", "informatique", "rh")
 
 # Racine du projet en développement (…/gtv_gestion)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -123,7 +125,7 @@ def dossier_bases() -> Path:
 
 
 def chemin_base(nom: str) -> Path:
-    """Fichier SQLite d'une base : auth, magasin ou informatique."""
+    """Fichier SQLite d'une base : auth, magasin, informatique ou rh."""
     return _dossier("data", nom) / f"gtv_{nom}.db"
 
 
@@ -137,6 +139,26 @@ def dossier_photos_magasin() -> Path:
 
 def dossier_pieces_jointes() -> Path:
     return _dossier("files", "informatique", "pieces_jointes")
+
+
+def dossier_photos_emprunteurs() -> Path:
+    return _dossier("files", "magasin", "emprunteurs")
+
+
+def dossier_photos_agents_info() -> Path:
+    return _dossier("files", "informatique", "agents")
+
+
+def dossier_documents_rh() -> Path:
+    return _dossier("files", "rh", "documents")
+
+
+def dossier_photos_rh() -> Path:
+    return _dossier("files", "rh", "photos")
+
+
+def dossier_portraits_rh() -> Path:
+    return _dossier("files", "rh", "portraits")
 
 
 def dossier_sauvegardes() -> Path:
@@ -156,11 +178,30 @@ def get_log_path() -> Path:
 
 
 def creer_arborescence() -> None:
-    for fonction in (dossier_bases, dossier_photos_magasin, dossier_pieces_jointes, dossier_sauvegardes,
-                     dossier_logs, dossier_config):
+    for fonction in (dossier_bases, dossier_photos_magasin, dossier_photos_emprunteurs, dossier_pieces_jointes,
+                     dossier_photos_agents_info, dossier_documents_rh,
+                     dossier_photos_rh, dossier_portraits_rh, dossier_sauvegardes, dossier_logs, dossier_config):
         fonction()
     for nom in BASES:
         chemin_base(nom)
+
+
+VERSION_PERMISSIONS = 2
+
+
+def icacls_exe() -> str:
+    """Chemin absolu de icacls.exe dans System32.
+
+    Un exécutable du même nom posé dans le dossier de l'application (version portable) ou le
+    dossier courant serait sinon trouvé par Windows avant System32 et exécuté à sa place.
+    """
+    if os.name != "nt":
+        return "icacls"
+    import ctypes
+
+    tampon = ctypes.create_unicode_buffer(260)
+    ctypes.windll.kernel32.GetSystemDirectoryW(tampon, len(tampon))
+    return str(Path(tampon.value) / "icacls.exe")
 
 
 def proteger_dossier_donnees() -> bool:
@@ -175,32 +216,64 @@ def proteger_dossier_donnees() -> bool:
         return False
     racine = get_data_dir()
     marqueur = dossier_config() / ".permissions"
-    if marqueur.is_file() and marqueur.read_text(encoding="utf-8").strip() == str(racine):
+    # Le contenu du marqueur porte la version de la procédure : un marqueur posé par l'ancienne
+    # procédure (qui laissait des fichiers sans aucun droit) relance la réparation.
+    attendu = f"{VERSION_PERMISSIONS}|{racine}"
+    if marqueur.is_file() and marqueur.read_text(encoding="utf-8").strip() == attendu:
         return False
     utilisateur = os.environ.get("USERNAME", "")
     domaine = os.environ.get("USERDOMAIN", "")
     if not utilisateur:
         return False
     compte = f"{domaine}\\{utilisateur}" if domaine else utilisateur
-    commande = [
-        "icacls", str(racine), "/inheritance:r",
-        "/grant:r", f"{compte}:(OI)(CI)F",
-        "/grant:r", "*S-1-5-18:(OI)(CI)F",
-        "/grant:r", "*S-1-5-32-544:(OI)(CI)F",
-        "/T", "/C", "/Q",
-    ]
+    # 1. Racine seule (sans /T) : coupe l'héritage venant du profil et pose des droits héritables.
+    #    Avec /T, « /inheritance:r » s'appliquait aussi aux fichiers, où les drapeaux (OI)(CI) ne
+    #    valent rien : les fichiers se retrouvaient avec une DACL vide, inaccessibles même à
+    #    l'utilisateur (plantage au démarrage sur logs\gtvgestion.log).
+    # 2. Contenu : /reset remet chaque élément en héritage pur depuis la racine (répare aussi les
+    #    fichiers abîmés par l'ancienne procédure).
+    icacls = icacls_exe()
+    # Le dossier peut avoir été créé par un autre compte (relocation manuelle vers un dossier déjà
+    # préparé) : takeown en fait d'abord prendre possession au compte courant. Sans succès (compte
+    # non administrateur, par exemple), la suite échoue proprement comme avant.
+    takeown = str(Path(icacls).with_name("takeown.exe"))
     try:
-        resultat = subprocess.run(
-            commande, capture_output=True, text=True, timeout=120,
+        subprocess.run(
+            [takeown, "/F", str(racine)], capture_output=True, text=True, timeout=30,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except (OSError, subprocess.SubprocessError):
-        logger.exception("Impossible d'appliquer les permissions Windows sur %s.", racine)
-        return False
-    if resultat.returncode != 0:
-        logger.warning("icacls a échoué (%s) : %s", resultat.returncode, resultat.stderr.strip())
-        return False
-    marqueur.write_text(str(racine), encoding="utf-8")
+        pass
+    commandes = [
+        # /reset d'abord : efface toute entrée explicite déjà posée par un autre compte sur la
+        # racine elle-même, avant de ne garder que les trois comptes voulus ci-dessous. Sans ce
+        # passage, /grant:r ajoute nos droits sans jamais retirer ceux déjà présents.
+        [icacls, str(racine), "/reset", "/Q"],
+        [
+            icacls, str(racine), "/inheritance:r",
+            "/grant:r", f"{compte}:(OI)(CI)F",
+            "/grant:r", "*S-1-5-18:(OI)(CI)F",
+            "/grant:r", "*S-1-5-32-544:(OI)(CI)F",
+            "/Q",
+        ],
+        [icacls, str(racine / "*"), "/reset", "/T", "/C", "/Q"],
+    ]
+    for commande in commandes:
+        try:
+            resultat = subprocess.run(
+                commande, capture_output=True, text=True, timeout=120,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.SubprocessError):
+            logger.exception("Impossible d'appliquer les permissions Windows sur %s.", racine)
+            return False
+        if resultat.returncode != 0:
+            logger.warning(
+                "icacls a échoué (%s) : %s %s", resultat.returncode,
+                resultat.stdout.strip(), resultat.stderr.strip(),
+            )
+            return False
+    marqueur.write_text(attendu, encoding="utf-8")
     logger.info("Permissions Windows restreintes sur %s.", racine)
     return True
 

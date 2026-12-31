@@ -50,11 +50,11 @@ Administration > Rôles affiche, en lecture seule, ce que chaque rôle permet.
 
 | Rôle | Secteur | Peut |
 |---|---|---|
-| Administrateur Magasin | Magasin | tout le Magasin, y compris suppression et journal |
+| Administrateur Magasin | Magasin | tout le Magasin, y compris suppression et journal ; lancer une sauvegarde |
 | Magasinier | Magasin | matériel, sorties et retours, emprunteurs, inventaire, exports |
 | Chef / Consultation Magasin | Magasin | consulter, exporter, imprimer |
 | Consultation | Magasin | consulter |
-| Administrateur Informatique | Informatique | tout le parc, y compris suppression et journal |
+| Administrateur Informatique | Informatique | tout le parc, y compris suppression et journal ; lancer une sauvegarde |
 | Technicien Informatique | Informatique | équipements, affectations, maintenance, logiciels, inventaire, exports |
 | Consultation | Informatique | consulter |
 
@@ -74,6 +74,10 @@ Administration > Paramètres. Chaque modification est journalisée.
 ## Sauvegardes
 
 Administration > Sauvegardes.
+
+Les administrateurs Magasin et Informatique peuvent aussi ouvrir cet écran et cliquer sur « Sauvegarder
+maintenant ». Une archive contient les données des deux secteurs et les comptes : la télécharger, la
+copier, la supprimer ou la restaurer reste réservé au Super Admin.
 
 Une archive `gtvgestion_AAAAMMJJ_HHMMSS_<type>.zip` contient les trois bases, les photos, les pièces
 jointes et un manifeste (version, compteurs, empreinte SHA-256 de chaque fichier). Elle est relue et

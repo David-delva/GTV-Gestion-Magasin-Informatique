@@ -1,6 +1,6 @@
-"""Journaux consolidés : sécurité (Auth), Magasin et Informatique, triés par date.
+"""Journaux consolidés : sécurité (Auth), Magasin, Informatique et RH, triés par date.
 
-Chaque base garde son journal ; la vue consolidée lit les trois et fusionne les résultats.
+Chaque base garde son journal ; la vue consolidée les lit tous et fusionne les résultats.
 """
 from __future__ import annotations
 
@@ -18,11 +18,14 @@ from app.informatique.models import Journal as JournalInformatique
 from app.informatique.services.journal import LIBELLES_ACTIONS as LIBELLES_INFORMATIQUE
 from app.magasin.models import Journal as JournalMagasin
 from app.magasin.services.journal import LIBELLES_ACTIONS as LIBELLES_MAGASIN
+from app.rh.models import Journal as JournalRh
+from app.rh.services.journal import LIBELLES_ACTIONS as LIBELLES_RH
 
 SECTEURS = {
     "securite": (JournalSecurite, LIBELLES_SECURITE),
     "magasin": (JournalMagasin, LIBELLES_MAGASIN),
     "informatique": (JournalInformatique, LIBELLES_INFORMATIQUE),
+    "rh": (JournalRh, LIBELLES_RH),
 }
 
 

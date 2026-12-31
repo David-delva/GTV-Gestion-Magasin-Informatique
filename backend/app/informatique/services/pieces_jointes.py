@@ -5,11 +5,8 @@ est contrôlé par le contenu (signature), jamais par l'extension annoncée.
 """
 from __future__ import annotations
 
-import io
-import re
 import shutil
 import uuid
-import zipfile
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -17,61 +14,14 @@ from sqlalchemy.orm import Session
 
 from app.config import dossier_pieces_jointes
 from app.core.errors import ErreurMetier, Introuvable
+from app.core.fichiers import NOM_FICHIER, TAILLE_MAX, TYPES_MIME, detecter_format, nom_affiche
 from app.core.journal import Operateur
 from app.informatique.models import PieceJointe
 from app.informatique.schemas import PieceJointeOut
 from app.informatique.services import equipements, interventions
 from app.informatique.services.journal import journaliser
 
-TAILLE_MAX = 10 * 1024 * 1024  # 10 Mo par fichier
 NB_MAX = 20  # par équipement ou intervention
-TYPES_MIME = {
-    "pdf": "application/pdf",
-    "jpg": "image/jpeg",
-    "png": "image/png",
-    "webp": "image/webp",
-    "txt": "text/plain; charset=utf-8",
-    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-}
-NOM_FICHIER = re.compile(r"^[0-9a-f]{32}\.(pdf|jpg|png|webp|txt|docx|xlsx)$")
-
-
-def detecter_format(donnees: bytes) -> str | None:
-    if donnees.startswith(b"%PDF-"):
-        return "pdf"
-    if donnees.startswith(b"\xff\xd8\xff"):
-        return "jpg"
-    if donnees.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "png"
-    if len(donnees) >= 12 and donnees[:4] == b"RIFF" and donnees[8:12] == b"WEBP":
-        return "webp"
-    if donnees.startswith(b"PK\x03\x04"):
-        try:
-            with zipfile.ZipFile(io.BytesIO(donnees)) as archive:
-                noms = set(archive.namelist())
-        except zipfile.BadZipFile:
-            return None
-        if "[Content_Types].xml" in noms:
-            if any(n.startswith("word/") for n in noms):
-                return "docx"
-            if any(n.startswith("xl/") for n in noms):
-                return "xlsx"
-        return None
-    if b"\x00" not in donnees:
-        try:
-            donnees.decode("utf-8")
-        except UnicodeDecodeError:
-            return None
-        return "txt"
-    return None
-
-
-def _nom_affiche(nom: str | None, fmt: str) -> str:
-    nom = re.sub(r"[\\/:*?\"<>|\x00-\x1f]", "_", (nom or "").strip())[:150]
-    if not nom:
-        nom = f"document.{fmt}"
-    return nom
 
 
 def _cible(db: Session, entite: str, entite_id: int) -> tuple[int, str]:
@@ -106,7 +56,7 @@ def ajouter(db: Session, entite: str, entite_id: int, nom: str | None, donnees: 
         raise ErreurMetier("Fichier trop volumineux (10 Mo maximum).", 413)
     fmt = detecter_format(donnees)
     if fmt is None:
-        raise ErreurMetier("Format non pris en charge : PDF, JPEG, PNG, WebP, texte, Word (.docx) ou Excel (.xlsx).")
+        raise ErreurMetier("Format non pris en charge : PDF, JPEG, PNG, WebP, texte, Word (.doc, .docx) ou Excel (.xlsx).")
     nb = db.scalar(select(func.count()).select_from(PieceJointe).where(
         PieceJointe.entite == entite, PieceJointe.entite_id == entite_id)) or 0
     if nb >= NB_MAX:
@@ -118,7 +68,7 @@ def ajouter(db: Session, entite: str, entite_id: int, nom: str | None, donnees: 
     temporaire.write_bytes(donnees)
     temporaire.replace(fichier)
     p = PieceJointe(entite=entite, entite_id=entite_id, equipement_id=equipement_id, fichier=fichier.name,
-                    nom_original=_nom_affiche(nom, fmt), type_mime=TYPES_MIME[fmt], taille=len(donnees),
+                    nom_original=nom_affiche(nom, fmt), type_mime=TYPES_MIME[fmt], taille=len(donnees),
                     ajoute_par=operateur.nom_complet if operateur else None)
     db.add(p)
     try:

@@ -39,7 +39,7 @@ class RoleCompte(BaseAuth):
     __tablename__ = "roles_comptes"
     __table_args__ = (
         UniqueConstraint("compte_id", "secteur", name="ux_roles_comptes_secteur"),
-        CheckConstraint("secteur IN ('magasin', 'informatique')", name="ck_roles_comptes_secteur"),
+        CheckConstraint("secteur IN ('magasin', 'informatique', 'rh')", name="ck_roles_comptes_secteur"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

@@ -1,9 +1,13 @@
 """Agents : personnes à qui les équipements sont affectés."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.config import dossier_photos_agents_info
+from app.core import photos
 from app.core.commun import paginer
 from app.core.errors import ErreurMetier, Introuvable
 from app.core.journal import Operateur, differences
@@ -17,7 +21,7 @@ def vers_out(db: Session, a: Agent) -> AgentOut:
     nb = db.scalar(select(func.count()).select_from(Equipement).where(Equipement.agent_id == a.id)) or 0
     return AgentOut(
         id=a.id, nom_complet=a.nom_complet, matricule=a.matricule, service=a.service, fonction=a.fonction,
-        bureau=a.bureau, email=a.email, telephone=a.telephone, actif=a.actif, nb_equipements=nb,
+        bureau=a.bureau, email=a.email, telephone=a.telephone, actif=a.actif, nb_equipements=nb, photo=a.photo,
     )
 
 
@@ -93,3 +97,26 @@ def modifier(db: Session, agent_id: int, data: AgentUpdate, operateur: Operateur
         journaliser(db, operateur, "AGENT_MODIFIE", "agent", a.id, {"nom": a.nom_complet, **modifs})
     db.commit()
     return vers_out(db, a)
+
+
+# ---------- Photo ----------
+def _dossier(agent_id: int) -> Path:
+    return dossier_photos_agents_info() / str(agent_id)
+
+
+def photo(db: Session, agent_id: int) -> bytes:
+    a = get(db, agent_id)
+    return photos.lire(a, _dossier(a.id))
+
+
+def enregistrer_photo(db: Session, agent_id: int, donnees: bytes, operateur: Operateur) -> AgentOut:
+    a = get(db, agent_id)
+    photos.poser(db, a, _dossier(a.id), donnees,
+                 lambda: journaliser(db, operateur, "PHOTO_AJOUTEE", "agent", a.id, {"nom": a.nom_complet}))
+    return vers_out(db, a)
+
+
+def retirer_photo(db: Session, agent_id: int, operateur: Operateur) -> None:
+    a = get(db, agent_id)
+    photos.enlever(db, a, _dossier(a.id),
+                   lambda: journaliser(db, operateur, "PHOTO_SUPPRIMEE", "agent", a.id, {"nom": a.nom_complet}))

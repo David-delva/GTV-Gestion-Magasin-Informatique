@@ -91,6 +91,34 @@ def exiger(permission: str) -> Callable[..., CompteCourant]:
     return _verifier
 
 
+def reverifier(operateur: CompteCourant | None, permission: str) -> None:
+    """Revérifie la session et la permission après une longue réception de fichier.
+
+    `exiger()` ne protège que l'instant où la requête commence : pendant qu'un gros fichier est
+    reçu (sauvegarde, import), une autre requête peut révoquer la session ou retirer la permission.
+    À appeler juste avant toute écriture destructive (restauration, import), sous le verrou qui la
+    sérialise, pour abandonner plutôt que d'agir avec des droits qui ne tiennent plus.
+    """
+    if operateur is None:
+        return
+    from app.auth.models import Compte, SessionCompte
+    from app.bases.registre import AUTH
+    from app.core.errors import ErreurMetier
+
+    with AUTH.session() as db:
+        session = db.get(SessionCompte, operateur.session_id)
+        if session is None or session.revoquee:
+            raise ErreurMetier("Session expirée ou révoquée pendant l'opération.", 401)
+        compte = db.get(Compte, operateur.id)
+        if compte is None or not compte.actif:
+            raise ErreurMetier("Compte désactivé pendant l'opération.", 403)
+        if compte.doit_changer_mdp:
+            raise ErreurMetier(MESSAGE_MDP, 403)
+        roles = {r.secteur: r.role for r in compte.roles}
+        if permission not in permissions_de(compte.super_admin, roles):
+            raise ErreurMetier("Droits insuffisants : ils ont changé pendant l'opération.", 403)
+
+
 def exiger_une_de(*permissions: str) -> Callable[..., CompteCourant]:
     """Dépendance : au moins une des permissions (ex. tableau de bord selon les secteurs)."""
 

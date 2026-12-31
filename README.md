@@ -15,6 +15,9 @@ Documentation détaillée :
 - [docs/MANUEL_UTILISATEUR_GTV_GESTION.pdf](docs/MANUEL_UTILISATEUR_GTV_GESTION.pdf) : manuel
   illustré de 58 pages, écran par écran et compte par compte, avec de vraies captures de
   l'application (données fictives) ;
+- [docs/GUIDE_ADMIN_MAGASIN.pdf](docs/GUIDE_ADMIN_MAGASIN.pdf) : guide de l'administrateur du
+  Magasin en 40 pages, étape par étape, avec de vraies captures de l'application (données
+  fictives) ;
 - [docs/GUIDE_INSTALLATION.md](docs/GUIDE_INSTALLATION.md) : installer, mettre à jour, désinstaller ;
 - [docs/GUIDE_UTILISATEUR.md](docs/GUIDE_UTILISATEUR.md) : le travail de tous les jours, par secteur ;
 - [docs/GUIDE_ADMINISTRATION.md](docs/GUIDE_ADMINISTRATION.md) : comptes, sauvegardes, restauration,

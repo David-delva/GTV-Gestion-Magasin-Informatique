@@ -52,6 +52,15 @@ const InventaireInfoSessionPage = page(
 const RapportsInfoPage = page(() => import("@/pages/informatique/RapportsInfoPage"), "RapportsInfoPage");
 const JournalInfoPage = page(() => import("@/pages/informatique/JournalInfoPage"), "JournalInfoPage");
 
+// Ressources humaines
+const TableauBordRhPage = page(() => import("@/pages/rh/TableauBordRhPage"), "TableauBordRhPage");
+const PersonnelPage = page(() => import("@/pages/rh/PersonnelPage"), "PersonnelPage");
+const AgentRhPage = page(() => import("@/pages/rh/AgentRhPage"), "AgentRhPage");
+const ContratsPage = page(() => import("@/pages/rh/ContratsPage"), "ContratsPage");
+const DocumentsPage = page(() => import("@/pages/rh/DocumentsPage"), "DocumentsPage");
+const HistoriquePage = page(() => import("@/pages/rh/HistoriquePage"), "HistoriquePage");
+const AdministrationRhPage = page(() => import("@/pages/rh/AdministrationRhPage"), "AdministrationRhPage");
+
 // Administration (Super Admin)
 const TableauBordGeneralPage = page(() => import("@/pages/admin/TableauBordGeneralPage"), "TableauBordGeneralPage");
 const ComptesPage = page(() => import("@/pages/admin/ComptesPage"), "ComptesPage");
@@ -125,12 +134,21 @@ export default function App() {
           <Route path="/informatique/rapports" element={<R p="informatique.lecture"><RapportsInfoPage /></R>} />
           <Route path="/informatique/journal" element={<R p="informatique.administration"><JournalInfoPage /></R>} />
 
+          {/* ---------------- Ressources humaines ---------------- */}
+          <Route path="/rh" element={<R p="rh.planning"><TableauBordRhPage /></R>} />
+          <Route path="/rh/personnel" element={<R p="rh.lecture"><PersonnelPage /></R>} />
+          <Route path="/rh/personnel/:id" element={<R p="rh.lecture"><AgentRhPage /></R>} />
+          <Route path="/rh/contrats" element={<R p="rh.lecture"><ContratsPage /></R>} />
+          <Route path="/rh/documents" element={<R p="rh.lecture"><DocumentsPage /></R>} />
+          <Route path="/rh/historique" element={<R p="rh.lecture"><HistoriquePage /></R>} />
+          <Route path="/rh/administration" element={<R p="rh.administration"><AdministrationRhPage /></R>} />
+
           {/* ---------------- Administration ---------------- */}
           <Route path="/admin" element={<R p="admin.tableau_bord"><TableauBordGeneralPage /></R>} />
           <Route path="/admin/comptes" element={<R p="admin.comptes"><ComptesPage /></R>} />
           <Route path="/admin/roles" element={<R p="admin.comptes"><RolesPage /></R>} />
           <Route path="/admin/journaux" element={<R p="admin.journaux"><JournauxPage /></R>} />
-          <Route path="/admin/sauvegardes" element={<R p="admin.sauvegardes"><SauvegardesPage /></R>} />
+          <Route path="/admin/sauvegardes" element={<R p="admin.creer_sauvegarde"><SauvegardesPage /></R>} />
           <Route path="/admin/parametres" element={<R p="admin.parametres"><ParametresPage /></R>} />
 
           <Route path="/mon-compte" element={<MonComptePage />} />

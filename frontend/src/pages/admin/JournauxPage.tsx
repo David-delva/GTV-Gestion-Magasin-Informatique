@@ -5,7 +5,7 @@ export function JournauxPage() {
   return (
     <VueJournal
       titre="Journaux consolidés"
-      sousTitre="Sécurité (connexions, comptes, sauvegardes) et activité des deux secteurs, triées par date."
+      sousTitre="Sécurité (connexions, comptes, sauvegardes) et activité des trois secteurs, triées par date."
       cle="journaux-consolides"
       lister={supervisionApi.journaux}
       actions={supervisionApi.actions}

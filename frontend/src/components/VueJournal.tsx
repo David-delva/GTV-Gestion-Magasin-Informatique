@@ -10,7 +10,7 @@ import { formatDateHeure } from "@/lib/format";
 import { useDebounce } from "@/lib/useDebounce";
 import type { Page } from "@/types";
 
-/** Entrée commune aux journaux des trois bases (sécurité, Magasin, Informatique). */
+/** Entrée commune aux journaux des quatre bases (sécurité, Magasin, Informatique, RH). */
 export interface EntreeJournal {
   id: number;
   date: string;
@@ -21,7 +21,7 @@ export interface EntreeJournal {
   entite: string | null;
   entite_id: string | null;
   details: Record<string, unknown> | null;
-  secteur?: "securite" | "magasin" | "informatique";
+  secteur?: "securite" | "magasin" | "informatique" | "rh";
 }
 
 export interface ActionJournal {
@@ -33,6 +33,7 @@ const LIBELLES_SECTEUR: Record<string, string> = {
   securite: "Sécurité",
   magasin: "Magasin",
   informatique: "Informatique",
+  rh: "Ressources humaines",
 };
 
 const LIBELLES_CHAMPS: Record<string, string> = {
@@ -92,16 +93,40 @@ const LIBELLES_CHAMPS: Record<string, string> = {
   ip: "Adresse",
   echecs: "Échecs",
   ecart_minutes: "Écart (min)",
+  nom_complet: "Nom",
+  matricule: "Matricule",
+  poste: "Poste",
+  date_naissance: "Date de naissance",
+  date_embauche: "Date d'embauche",
+  adresse: "Adresse",
+  numero_cnss: "Numéro CNSS",
+  numero_cnamgs: "Numéro CNAMGS",
+  date_debut: "Début",
+  date_fin: "Fin",
+  debut: "Début",
+  fin: "Fin",
+  "ancienne fin": "Ancienne fin",
+  note: "Note",
+  categorie: "Catégorie",
+  titre: "Titre",
+  date_expiration: "Expiration",
+  chef: "Chef de service",
+  age_retraite: "Âge de la retraite",
+  date: "Date",
+  situation: "Situation",
+  element: "Élément",
+  detail: "Détail",
+  format: "Format",
+  lignes: "Lignes",
 };
 
 const STYLES_ACTION: Record<string, string> = {
   CONNEXION_ECHEC: "bg-orange-100 text-orange-800",
+  MDP_CHANGE_ECHEC: "bg-orange-100 text-orange-800",
   COMPTE_BLOQUE: "bg-red-100 text-red-800",
   RESTAURATION: "bg-red-100 text-red-800",
   MATERIEL_SUPPRIME: "bg-red-100 text-red-800",
   CATEGORIE_SUPPRIMEE: "bg-red-100 text-red-800",
-  SORTIE: "bg-amber-100 text-amber-800",
-  RETOUR: "bg-emerald-100 text-emerald-800",
   RESTAURATION_SECOURS: "bg-red-100 text-red-800",
   IMPORT_GTVSTOCK: "bg-violet-100 text-violet-800",
   HORLOGE_INCOHERENTE: "bg-red-100 text-red-800",
@@ -129,6 +154,11 @@ const LIBELLES_ENTITE: Record<string, string> = {
   logiciel: "Logiciel n°",
   type_equipement: "Type n°",
   categorie: "Catégorie n°",
+  contrat: "Contrat n°",
+  document: "Document n°",
+  service: "Service n°",
+  poste: "Poste n°",
+  reglage: "Réglages",
   sauvegarde: "Sauvegarde",
   inventaire: "Inventaire",
 };
@@ -146,8 +176,10 @@ function resume(e: EntreeJournal): string {
 }
 
 interface Props {
-  titre: string;
-  sousTitre: string;
+  titre?: string;
+  sousTitre?: string;
+  /** Sans titre de page : le journal est un onglet d'un écran plus large */
+  sansEntete?: boolean;
   /** Clé du cache des requêtes (une par journal) */
   cle: string;
   lister: (f: FiltresJournauxConsolides) => Promise<Page<EntreeJournal>>;
@@ -157,7 +189,7 @@ interface Props {
 }
 
 /** Journal d'activité avec filtres (période, action, recherche) et fiche de détail. */
-export function VueJournal({ titre, sousTitre, cle, lister, actions: listerActions, consolide = false }: Props) {
+export function VueJournal({ titre = "", sousTitre, sansEntete = false, cle, lister, actions: listerActions, consolide = false }: Props) {
   const [secteur, setSecteur] = useState<FiltresJournauxConsolides["secteur"]>("");
   const [dateDebut, setDateDebut] = useState("");
   const [dateFin, setDateFin] = useState("");
@@ -189,9 +221,9 @@ export function VueJournal({ titre, sousTitre, cle, lister, actions: listerActio
 
   return (
     <div>
-      <EnTetePage titre={titre} sousTitre={sousTitre} />
+      {!sansEntete && <EnTetePage titre={titre} sousTitre={sousTitre} />}
 
-      <div className="barre-filtres card mb-4 flex flex-wrap items-end gap-3 p-4">
+      <div className="barre-filtres card barre-liste mb-4 flex flex-wrap items-end gap-3 p-4">
         <div className="relative min-w-[16rem] flex-1">
           <label className="label">Recherche</label>
           <Search className="pointer-events-none absolute left-3 top-[2.1rem] h-4 w-4 text-slate-400" />
@@ -214,6 +246,7 @@ export function VueJournal({ titre, sousTitre, cle, lister, actions: listerActio
               <option value="securite">Sécurité</option>
               <option value="magasin">Magasin</option>
               <option value="informatique">Informatique</option>
+              <option value="rh">Ressources humaines</option>
             </select>
           </div>
         )}
@@ -286,7 +319,7 @@ export function VueJournal({ titre, sousTitre, cle, lister, actions: listerActio
                       <td>
                         <span
                           className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                            STYLES_ACTION[e.action] ?? "bg-slate-100 text-slate-700"
+                            STYLES_ACTION[e.action] ?? "-mx-2 !text-sm !font-normal text-slate-700"
                           }`}
                         >
                           {e.libelle}

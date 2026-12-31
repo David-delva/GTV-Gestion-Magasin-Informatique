@@ -3,10 +3,12 @@ import { Check, Minus } from "lucide-react";
 import { comptesApi } from "@/api/endpoints";
 import { messageErreur } from "@/api/client";
 import { Chargement, EnTetePage, MessageErreur } from "@/components/Feedback";
+import type { Secteur } from "@/types";
 
-const SECTEURS: { code: "magasin" | "informatique"; titre: string }[] = [
+const SECTEURS: { code: Secteur; titre: string }[] = [
   { code: "magasin", titre: "Magasin" },
   { code: "informatique", titre: "Informatique" },
+  { code: "rh", titre: "Ressources humaines" },
 ];
 
 /** Matrice rôles → permissions, définie dans le code du serveur. Lecture seule. */
@@ -26,7 +28,9 @@ export function RolesPage() {
         <div className="space-y-6">
           {SECTEURS.map(({ code, titre }) => {
             const roles = data.secteurs[code] ?? [];
-            const permissions = Object.keys(data.permissions).filter((p) => p.startsWith(`${code}.`));
+            const permissions = Object.keys(data.permissions).filter(
+              (p) => p.startsWith(`${code}.`) || roles.some((r) => r.permissions.includes(p)),
+            );
             return (
               <section key={code} className="card overflow-hidden">
                 <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-800">{titre}</h2>
@@ -69,7 +73,7 @@ export function RolesPage() {
           <section className="card p-4 text-sm">
             <h2 className="mb-2 font-semibold text-slate-800">Super Admin</h2>
             <p className="mb-2 text-slate-600">
-              Le Super Admin a toutes les permissions ci-dessus, dans les deux secteurs, plus celles de
+              Le Super Admin a toutes les permissions ci-dessus, dans les trois secteurs, plus celles de
               l'administration générale :
             </p>
             <ul className="list-inside list-disc text-slate-700">

@@ -1,9 +1,13 @@
 """Emprunteurs : personnes ou services qui empruntent du matériel (sans compte de connexion)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.config import dossier_photos_emprunteurs
+from app.core import photos
 from app.core.commun import paginer
 from app.core.errors import ErreurMetier, Introuvable
 from app.core.journal import Operateur
@@ -43,6 +47,7 @@ def lister(
     *,
     actif: bool | None = None,
     q: str | None = None,
+    service: str | None = None,
     tri: str | None = None,
     page: int = 1,
     page_size: int = 20,
@@ -50,6 +55,8 @@ def lister(
     requete = select(Emprunteur)
     if actif is not None:
         requete = requete.where(Emprunteur.actif == actif)
+    if service:
+        requete = requete.where(func.lower(Emprunteur.service) == service.strip().lower())
     if q and q.strip():
         motif = f"%{q.strip().lower()}%"
         requete = requete.where(
@@ -99,3 +106,27 @@ def modifier(db: Session, emprunteur_id: int, data: EmprunteurUpdate, operateur:
     db.commit()
     db.refresh(e)
     return vers_out(e)
+
+
+# ---------- Photo ----------
+def _dossier(emprunteur_id: int) -> Path:
+    return dossier_photos_emprunteurs() / str(emprunteur_id)
+
+
+def photo(db: Session, emprunteur_id: int) -> bytes:
+    e = _get(db, emprunteur_id)
+    return photos.lire(e, _dossier(e.id))
+
+
+def enregistrer_photo(db: Session, emprunteur_id: int, donnees: bytes, operateur: Operateur) -> EmprunteurOut:
+    e = _get(db, emprunteur_id)
+    photos.poser(db, e, _dossier(e.id), donnees,
+                 lambda: journaliser(db, operateur, "PHOTO_AJOUTEE", "emprunteur", e.id, {"nom": e.nom_complet}))
+    db.refresh(e)
+    return vers_out(e)
+
+
+def retirer_photo(db: Session, emprunteur_id: int, operateur: Operateur) -> None:
+    e = _get(db, emprunteur_id)
+    photos.enlever(db, e, _dossier(e.id),
+                   lambda: journaliser(db, operateur, "PHOTO_SUPPRIMEE", "emprunteur", e.id, {"nom": e.nom_complet}))

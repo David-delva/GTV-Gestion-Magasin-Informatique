@@ -4,46 +4,24 @@ import { FileText } from "lucide-react";
 import { statsInfoApi } from "@/api/informatique";
 import { messageErreur } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { Barres } from "@/components/Barres";
 import { BoutonsExport, BoutonToutExporter } from "@/components/BoutonsExport";
+import { Bandeau, Carte } from "@/components/Carte";
 import { Chargement, EnTetePage, MessageErreur } from "@/components/Feedback";
+import { Panneau, PanneauVide } from "@/components/Panneau";
 import { useTelechargement } from "@/components/informatique/communs";
 import { aujourdhui, dureeLisible, formatDate, formatFCFA } from "@/lib/format";
 import type { CompteLibelle } from "@/types";
 
-function Indicateur({ titre, valeur }: { titre: string; valeur: string | number }) {
+function Classement({ titre, lignes }: { titre: string; lignes: CompteLibelle[] }) {
   return (
-    <div className="card p-4">
-      <div className="text-xs text-slate-500">{titre}</div>
-      <div className="chiffres mt-1 text-2xl font-semibold text-brand-950">{valeur}</div>
-    </div>
-  );
-}
-
-function Tableau({ titre, entete, lignes }: { titre: string; entete: string; lignes: CompteLibelle[] }) {
-  return (
-    <div className="card overflow-hidden">
-      <h2 className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-800">{titre}</h2>
+    <Panneau titre={titre} className="max-h-[32rem]">
       {lignes.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-slate-400">Aucune donnée sur la période.</p>
+        <PanneauVide texte="Aucune donnée sur la période." />
       ) : (
-        <table className="table-base">
-          <thead>
-            <tr>
-              <th>{entete}</th>
-              <th className="text-right">Nombre</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lignes.map((l) => (
-              <tr key={l.cle}>
-                <td>{l.libelle}</td>
-                <td className="chiffres text-right">{l.nombre}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <Barres lignes={lignes} />
       )}
-    </div>
+    </Panneau>
   );
 }
 
@@ -76,7 +54,7 @@ export function RapportsInfoPage() {
   const periode = { date_debut: debut, date_fin: fin };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <EnTetePage
         titre="Rapports du parc"
         sousTitre={data?.date_debut && data.date_fin ? `Période du ${formatDate(data.date_debut)} au ${formatDate(data.date_fin)}` : undefined}
@@ -121,17 +99,17 @@ export function RapportsInfoPage() {
         <Chargement />
       ) : !data ? null : (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-            <Indicateur titre="Interventions" valeur={data.nb_interventions} />
-            <Indicateur titre="Terminées" valeur={data.nb_interventions_terminees} />
-            <Indicateur titre="Durée moyenne" valeur={dureeLisible(data.duree_moyenne_heures)} />
-            <Indicateur titre="Coût de la maintenance" valeur={formatFCFA(data.cout_total)} />
-            <Indicateur titre="Valeur du parc" valeur={formatFCFA(data.valeur_parc)} />
-          </div>
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Tableau titre="Interventions par type" entete="Type" lignes={data.pannes_par_type} />
-            <Tableau titre="Équipements les plus en panne" entete="Équipement" lignes={data.equipements_plus_en_panne} />
-            <Tableau titre="Mouvements du parc" entete="Mouvement" lignes={data.mouvements_par_type} />
+          <Bandeau className="grid-cols-2 lg:grid-cols-5">
+            <Carte titre="Interventions" valeur={data.nb_interventions} />
+            <Carte titre="Terminées" valeur={data.nb_interventions_terminees} />
+            <Carte titre="Durée moyenne" valeur={dureeLisible(data.duree_moyenne_heures)} />
+            <Carte titre="Coût de la maintenance" valeur={formatFCFA(data.cout_total)} />
+            <Carte titre="Valeur du parc" valeur={formatFCFA(data.valeur_parc)} className="col-span-2 lg:col-span-1" />
+          </Bandeau>
+          <div className="grid items-start gap-4 lg:grid-cols-3">
+            <Classement titre="Interventions par type" lignes={data.pannes_par_type} />
+            <Classement titre="Équipements les plus en panne" lignes={data.equipements_plus_en_panne} />
+            <Classement titre="Mouvements du parc" lignes={data.mouvements_par_type} />
           </div>
         </>
       )}

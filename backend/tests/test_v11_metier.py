@@ -5,7 +5,9 @@ import io
 from datetime import datetime, timedelta, timezone
 
 from openpyxl import load_workbook
+from sqlalchemy import update
 
+from app.magasin.models import Inventaire
 from tests.conftest import creer_materiel, dans
 
 
@@ -170,6 +172,56 @@ def test_suppression_materiel_inventorie(client, admin):
     assert client.delete(f"/api/magasin/materiels/{m['id']}", headers=admin).status_code == 204
 
 
+COMPTEURS = ("nb_attendus", "nb_presents", "nb_en_pret", "nb_manquants", "nb_ecarts")
+
+
+def test_inventaire_cloture_ne_change_plus(client, admin, emprunteur):
+    """Réparation, retour, prêt ou suppression après la clôture : le résultat reste celui de la clôture."""
+    ids = {r: creer_materiel(client, admin, reference=r, code_barre=f"CB-{r}")["id"]
+           for r in ("BON", "ABIME", "MANQUE", "RENDU", "PRETE", "EFFACE")}
+    # RENDU : encore noté en prêt mais présent au Magasin ; PRETE : en prêt et absent
+    prets = {r: _sortie(client, admin, ids[r], emprunteur.id).json()["id"] for r in ("RENDU", "PRETE")}
+    ref = client.post("/api/magasin/inventaires", json={}, headers=admin).json()["reference_session"]
+    url = f"/api/magasin/inventaires/{ref}"
+    for code, etat in (("BON", "bon"), ("ABIME", "panne"), ("RENDU", "bon")):
+        r = client.post(f"{url}/scan", json={"code_barre": code, "etat_constate": etat}, headers=admin)
+        assert r.status_code == 200, r.text
+    fige = client.post(f"{url}/cloturer", headers=admin).json()
+    assert [fige[c] for c in COMPTEURS] == [6, 3, 1, 2, 2]
+
+    # Tout ce que l'inventaire fait découvrir est corrigé ensuite
+    r = client.put(f"/api/magasin/materiels/{ids['ABIME']}", json={"etat": "en_reparation"}, headers=admin)
+    assert r.status_code == 200
+    for mv in prets.values():
+        assert client.post(f"/api/magasin/mouvements/{mv}/retour", json={"etat_retour": "bon"},
+                           headers=admin).status_code == 200
+    assert _sortie(client, admin, ids["MANQUE"], emprunteur.id).status_code == 201
+    assert client.delete(f"/api/magasin/materiels/{ids['EFFACE']}", headers=admin).status_code == 204
+
+    apres = client.get(url, headers=admin).json()
+    assert [apres[c] for c in COMPTEURS] == [6, 3, 1, 2, 2]
+    assert apres["lignes"] == [ligne for ligne in fige["lignes"] if ligne["reference"] != "EFFACE"]
+    liste = client.get("/api/magasin/inventaires", headers=admin).json()
+    assert [liste[0][c] for c in COMPTEURS] == [6, 3, 1, 2, 2]
+    wb = _classeur(client.get(f"/api/magasin/exports/inventaires/{ref}.xlsx", headers=admin))
+    statuts = {wb["Détail"].cell(row=r, column=1).value: wb["Détail"].cell(row=r, column=6).value for r in range(5, 10)}
+    assert statuts == {"ABIME": "Présent", "BON": "Présent", "MANQUE": "Manquant", "PRETE": "En prêt",
+                       "RENDU": "Présent"}
+
+
+def test_inventaire_cloture_avant_la_base_v3(client, admin, emprunteur, db):
+    """Clôture ancienne, sans état figé : compteurs du journal, et un manquant prêté depuis reste un manquant."""
+    m = creer_materiel(client, admin, reference="ANCIEN", code_barre="7777")
+    ref = client.post("/api/magasin/inventaires", json={}, headers=admin).json()["reference_session"]
+    client.post(f"/api/magasin/inventaires/{ref}/cloturer", headers=admin)
+    db.execute(update(Inventaire).values(etat_attendu=None))
+    db.commit()
+    assert _sortie(client, admin, m["id"], emprunteur.id).status_code == 201
+    d = client.get(f"/api/magasin/inventaires/{ref}", headers=admin).json()
+    assert (d["nb_manquants"], d["nb_en_pret"]) == (1, 0)
+    assert d["lignes"][0]["present"] is False and d["lignes"][0]["etat_attendu"] == "disponible"
+
+
 # ---------- À propos ----------
 def test_a_propos(client, chef, admin):
     from app import __version__
@@ -178,7 +230,7 @@ def test_a_propos(client, chef, admin):
     assert r.status_code == 200
     data = r.json()
     assert data["version"] == __version__
-    assert set(data["bases"]) == {"auth", "magasin", "informatique"}
+    assert set(data["bases"]) == {"auth", "magasin", "informatique", "rh"}
     assert all(taille > 0 for taille in data["bases"].values())
     assert all(v >= 1 for v in data["versions_schemas"].values())
     assert data["mode"] == "developpement"

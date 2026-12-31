@@ -7,12 +7,13 @@ from __future__ import annotations
 
 from typing import Literal
 
-Secteur = Literal["magasin", "informatique"]
-SECTEURS: tuple[Secteur, ...] = ("magasin", "informatique")
+Secteur = Literal["magasin", "informatique", "rh"]
+SECTEURS: tuple[Secteur, ...] = ("magasin", "informatique", "rh")
 
 ROLES_PAR_SECTEUR: dict[str, tuple[str, ...]] = {
     "magasin": ("admin_magasin", "magasinier", "chef_magasin", "consultation"),
     "informatique": ("admin_informatique", "technicien", "consultation"),
+    "rh": ("admin_rh", "gestionnaire_rh", "chef_service"),
 }
 
 LIBELLES_ROLES: dict[str, str] = {
@@ -22,6 +23,9 @@ LIBELLES_ROLES: dict[str, str] = {
     "chef_magasin": "Chef / Consultation Magasin",
     "admin_informatique": "Administrateur Informatique",
     "technicien": "Technicien Informatique",
+    "admin_rh": "Administrateur RH",
+    "gestionnaire_rh": "Gestionnaire RH",
+    "chef_service": "Chef de service",
     "consultation": "Consultation",
 }
 
@@ -43,17 +47,30 @@ PERMISSIONS: dict[str, str] = {
     "informatique.maintenance": "Gérer les demandes d'intervention et la maintenance",
     "informatique.inventaire": "Mener un inventaire du parc informatique",
     "informatique.administration": "Supprimer des équipements, consulter le journal Informatique",
+    # Ressources humaines
+    "rh.lecture": "Consulter les dossiers du personnel : agents, contrats, documents",
+    "rh.gestion": "Créer et modifier les dossiers, les contrats et les documents ; mettre à la corbeille",
+    "rh.planning": "Organiser le planning (un chef de service : son service seulement)",
+    "rh.validation": "Valider ou refuser gardes et absences (un chef de service : son service seulement)",
+    "rh.paiement": "Valider les primes et enregistrer leur paiement",
+    "rh.exports": "Exporter (Excel, PDF) les états du personnel",
+    "rh.administration": "Gérer les comptes RH, les réglages et la corbeille, consulter le journal RH",
     # Administration générale (Super Admin)
     "admin.tableau_bord": "Tableau de bord général (indicateurs de tous les secteurs)",
     "admin.comptes": "Créer, modifier, désactiver les comptes et attribuer les rôles",
     "admin.journaux": "Consulter les journaux d'activité et les événements de sécurité",
     "admin.parametres": "Modifier les paramètres de l'application",
-    "admin.sauvegardes": "Sauvegarder, restaurer et importer des données",
+    "admin.creer_sauvegarde": "Créer une sauvegarde et consulter la liste des sauvegardes",
+    "admin.sauvegardes": "Restaurer, télécharger, copier, supprimer des sauvegardes et importer des données",
 }
+
+# Les administrateurs de secteur peuvent lancer une sauvegarde, sans plus : une archive contient les
+# quatre bases (comptes compris), donc la télécharger ou la restaurer reste réservé au Super Admin.
+SAUVEGARDE_SECTEUR = frozenset({"admin.creer_sauvegarde"})
 
 MATRICE: dict[str, dict[str, frozenset[str]]] = {
     "magasin": {
-        "admin_magasin": frozenset(p for p in PERMISSIONS if p.startswith("magasin.")),
+        "admin_magasin": frozenset(p for p in PERMISSIONS if p.startswith("magasin.")) | SAUVEGARDE_SECTEUR,
         "magasinier": frozenset({
             "magasin.lecture", "magasin.exports", "magasin.gestion", "magasin.mouvements",
             "magasin.emprunteurs", "magasin.inventaire", "magasin.reservations",
@@ -62,12 +79,19 @@ MATRICE: dict[str, dict[str, frozenset[str]]] = {
         "consultation": frozenset({"magasin.lecture"}),
     },
     "informatique": {
-        "admin_informatique": frozenset(p for p in PERMISSIONS if p.startswith("informatique.")),
+        "admin_informatique": frozenset(p for p in PERMISSIONS if p.startswith("informatique.")) | SAUVEGARDE_SECTEUR,
         "technicien": frozenset({
             "informatique.lecture", "informatique.exports", "informatique.gestion",
             "informatique.affectations", "informatique.maintenance", "informatique.inventaire",
         }),
         "consultation": frozenset({"informatique.lecture"}),
+    },
+    "rh": {
+        "admin_rh": frozenset(p for p in PERMISSIONS if p.startswith("rh.")) | SAUVEGARDE_SECTEUR,
+        "gestionnaire_rh": frozenset({
+            "rh.lecture", "rh.gestion", "rh.planning", "rh.validation", "rh.paiement", "rh.exports",
+        }),
+        "chef_service": frozenset({"rh.planning", "rh.validation"}),
     },
 }
 

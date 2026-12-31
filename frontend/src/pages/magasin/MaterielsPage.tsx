@@ -137,7 +137,7 @@ export function MaterielsPage() {
       <GestionCategories ouvert={categoriesOuvert} onFermer={() => setCategoriesOuvert(false)} />
       <ImpressionEtiquettes ouvert={etiquettesOuvert} materiels={data?.items ?? []} onFermer={() => setEtiquettesOuvert(false)} />
 
-      <div className="barre-grille card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_220px_200px]">
+      <div className="barre-grille card barre-liste mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_220px_200px]">
         <div className="relative">
           <ScanBarcode className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
           <input
@@ -198,7 +198,7 @@ export function MaterielsPage() {
                     <EnTeteTriable champ="reference" tri={tri}>Référence</EnTeteTriable>
                     <EnTeteTriable champ="designation" tri={tri}>Désignation</EnTeteTriable>
                     <EnTeteTriable champ="categorie" tri={tri}>Catégorie</EnTeteTriable>
-                    <th>Code-barre</th>
+                    <th className="hidden large:table-cell">Code-barre</th>
                     <EnTeteTriable champ="etat" tri={tri}>État</EnTeteTriable>
                     <EnTeteTriable champ="valeur_achat" tri={tri} droite>Valeur</EnTeteTriable>
                   </tr>
@@ -216,7 +216,7 @@ export function MaterielsPage() {
                       <td className="font-medium text-brand-800">{m.reference}</td>
                       <td className="max-w-xs truncate">{m.designation}</td>
                       <td>{m.categorie_nom ?? "—"}</td>
-                      <td className="font-mono text-xs">{m.code_barre ?? "—"}</td>
+                      <td className="hidden font-mono text-xs !text-slate-500 large:table-cell">{m.code_barre ?? "—"}</td>
                       <td>
                         <BadgeEtat etat={m.etat} />
                       </td>

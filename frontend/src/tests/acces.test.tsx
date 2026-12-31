@@ -122,8 +122,16 @@ describe("menu selon les droits", () => {
     expect(screen.queryByRole("link", { name: /Comptes/ })).toBeNull();
   });
 
+  it("un administrateur de secteur voit les sauvegardes, pas les comptes", () => {
+    donner("magasin.lecture", "magasin.administration", "admin.creer_sauvegarde");
+    rendre("/magasin", <AppLayout />);
+    expect(screen.getByRole("link", { name: /Sauvegardes/ })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Comptes/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Paramètres/ })).toBeNull();
+  });
+
   it("le Super Admin voit l'administration", () => {
-    donner("admin.tableau_bord", "admin.comptes", "admin.sauvegardes", "admin.parametres", "admin.journaux");
+    donner("admin.tableau_bord", "admin.comptes", "admin.creer_sauvegarde", "admin.sauvegardes", "admin.parametres", "admin.journaux");
     rendre("/admin", <AppLayout />);
     expect(screen.getByRole("link", { name: /Comptes/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Sauvegardes/ })).toBeTruthy();

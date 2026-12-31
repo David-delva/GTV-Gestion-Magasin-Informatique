@@ -74,6 +74,8 @@ class Agent(Base):
     telephone: Mapped[str | None] = mapped_column(String(30))
     actif: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     compte_id: Mapped[int | None] = mapped_column(Integer)
+    # Photo d'identité : nom du fichier dans files\\informatique\\agents\\<id>
+    photo: Mapped[str | None] = mapped_column(String(64))
 
 
 class Equipement(Base):

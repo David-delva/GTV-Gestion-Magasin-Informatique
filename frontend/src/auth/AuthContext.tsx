@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQueryClient } from "@tanstack/react-query";
 import { SESSION_EXPIREE, tokenStorage } from "@/api/client";
 import { authApi } from "@/api/endpoints";
+import { viderRecherchesRecentes } from "@/components/PaletteCommande";
+import { useHistoriqueNotifications } from "@/components/Toast";
 import { useDeconnexionInactivite } from "@/lib/inactivite";
 import { reinitialiserAlerteRetards } from "@/lib/session";
 import type { Moi, Permission } from "@/types";
@@ -27,6 +29,8 @@ export function lireMotifDeconnexion(): MotifDeconnexion | null {
 export interface Acces {
   magasin: boolean;
   informatique: boolean;
+  /** Ressources humaines (un chef de service n'y voit que son équipe) */
+  rh: boolean;
   /** Au moins un écran d'administration générale */
   administration: boolean;
 }
@@ -51,6 +55,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [chargement, setChargement] = useState<boolean>(() => tokenStorage.get() !== null);
   // Mis à jour tout de suite (pas au rendu suivant) : lu par le gestionnaire d'expiration.
   const connecte = useRef(false);
+  const { vider: viderNotifications } = useHistoriqueNotifications();
+
+  // Poste partagé : l'historique des notifications et les recherches récentes de la personne qui
+  // vient de partir ne doivent pas rester visibles à la prochaine connexion sur ce même poste.
+  const effacerTracesSession = useCallback(() => {
+    viderNotifications();
+    viderRecherchesRecentes();
+  }, [viderNotifications]);
 
   // Au démarrage : valide le jeton existant (session encore ouverte côté serveur ?)
   useEffect(() => {
@@ -88,8 +100,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       connecte.current = false;
       setUser(null);
       queryClient.clear();
+      effacerTracesSession();
     },
-    [queryClient],
+    [queryClient, effacerTracesSession],
   );
 
   const delaiMs = (user?.inactivite_minutes ?? INACTIVITE_PAR_DEFAUT_MIN) * 60 * 1000;
@@ -113,10 +126,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       connecte.current = false;
       setUser(null);
       queryClient.clear();
+      effacerTracesSession();
     };
     window.addEventListener(SESSION_EXPIREE, surExpiration);
     return () => window.removeEventListener(SESSION_EXPIREE, surExpiration);
-  }, [queryClient]);
+  }, [queryClient, effacerTracesSession]);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await authApi.login(email, password);
@@ -139,6 +153,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       acces: {
         magasin: peut("magasin.lecture"),
         informatique: peut("informatique.lecture"),
+        rh: peut("rh.planning"),
         administration:
           peut("admin.tableau_bord") ||
           peut("admin.comptes") ||
@@ -166,5 +181,6 @@ export function pageAccueil(u: Moi | null): string {
   if (p.has("admin.tableau_bord")) return "/admin";
   if (p.has("magasin.lecture")) return "/magasin";
   if (p.has("informatique.lecture")) return "/informatique";
+  if (p.has("rh.planning")) return "/rh";
   return "/mon-compte";
 }

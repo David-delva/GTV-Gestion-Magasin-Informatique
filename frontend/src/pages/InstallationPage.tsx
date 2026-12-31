@@ -180,7 +180,7 @@ export function InstallationPage() {
   return (
     <Cadre
       titre="Bienvenue dans GTV Gestion"
-      sousTitre="Application hors ligne de Gabon Télévision pour le Magasin et le parc informatique. Choisissez comment démarrer."
+      sousTitre="Application hors ligne de Gabon Télévision pour le Magasin, le parc informatique et les ressources humaines. Choisissez comment démarrer."
     >
       {erreur && (
         <div className="mb-4">

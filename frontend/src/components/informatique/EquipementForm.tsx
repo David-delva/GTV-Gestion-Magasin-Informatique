@@ -39,7 +39,7 @@ interface Props {
  * sont attribués par le serveur quand ils sont laissés vides.
  */
 export function EquipementForm({ initial, onValider, onAnnuler }: Props) {
-  const { data: types = [] } = useTypesEquipement();
+  const { data: types } = useTypesEquipement();
   const {
     register,
     handleSubmit,
@@ -84,7 +84,13 @@ export function EquipementForm({ initial, onValider, onAnnuler }: Props) {
     await onValider(payload);
   };
 
-  const typesProposes = types.filter((t) => t.actif || t.id === initial?.type_id);
+  // La liste arrive après l'ouverture du formulaire : le type actuel doit déjà figurer dans les choix, sinon le
+  // champ affiche « Choisir… » et perd sa valeur dès qu'on passe dessus.
+  const typesProposes = types
+    ? types.filter((t) => t.actif || t.id === initial?.type_id).map((t) => ({ id: t.id, libelle: `${t.nom} (${t.prefixe})` }))
+    : initial
+      ? [{ id: initial.type_id, libelle: initial.type_nom }]
+      : [];
 
   return (
     <form onSubmit={handleSubmit(soumettre)} className="space-y-5" noValidate>
@@ -94,7 +100,7 @@ export function EquipementForm({ initial, onValider, onAnnuler }: Props) {
             <option value="">Choisir…</option>
             {typesProposes.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.nom} ({t.prefixe})
+                {t.libelle}
               </option>
             ))}
           </select>

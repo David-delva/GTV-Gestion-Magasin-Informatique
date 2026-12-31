@@ -44,7 +44,7 @@ export function TableMouvements({ mouvements, afficherMateriel = true, peutRetou
         </thead>
         <tbody>
           {mouvements.map((m) => (
-            <tr key={m.id} className={m.en_retard ? "bg-red-50/40" : undefined}>
+            <tr key={m.id}>
               <td className="chiffres">
                 {formatDateHeure(m.date_mouvement)}
                 {compact && (
@@ -112,7 +112,7 @@ export function TableMouvements({ mouvements, afficherMateriel = true, peutRetou
                       </button>
                     )}
                     {peutRetourner && m.en_cours && (
-                      <Link to={`/magasin/mouvements/${m.id}/retour`} className="btn-success btn-sm">
+                      <Link to={`/magasin/mouvements/${m.id}/retour`} className="btn-secondary btn-sm">
                         Retour
                       </Link>
                     )}

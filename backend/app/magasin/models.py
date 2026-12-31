@@ -79,6 +79,8 @@ class Emprunteur(Base):
     actif: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     # Compte de connexion lié (base Auth), pour les emprunteurs qui ont aussi un compte
     compte_id: Mapped[int | None] = mapped_column(Integer)
+    # Photo d'identité : nom du fichier dans files\\magasin\\emprunteurs\\<id>
+    photo: Mapped[str | None] = mapped_column(String(64))
 
 
 class Mouvement(Base):
@@ -117,6 +119,8 @@ class Inventaire(Base):
     reference_session: Mapped[str | None] = mapped_column(String(100))
     date_inventaire: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
     present: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    # État de la fiche au moment de la clôture (vide : inventaire en cours, ou clôturé avant la base v3)
+    etat_attendu: Mapped[str | None] = mapped_column(String(20))
     etat_constate: Mapped[str | None] = mapped_column(String(20))
     observateur: Mapped[str | None] = mapped_column(String(150))
     remarque: Mapped[str | None] = mapped_column(Text)

@@ -38,10 +38,10 @@ def scanner(
     return svc.scanner(db, ref, data, operateur)
 
 
-@router.delete("/{ref}/pointages/{materiel_id}", response_model=InventaireResume,
-               dependencies=[Depends(exiger("magasin.inventaire"))])
-def annuler_pointage(ref: str, materiel_id: int, db: Session = Depends(get_db)) -> InventaireResume:
-    return svc.annuler_pointage(db, ref, materiel_id)
+@router.delete("/{ref}/pointages/{materiel_id}", response_model=InventaireResume)
+def annuler_pointage(ref: str, materiel_id: int, db: Session = Depends(get_db),
+                      operateur: CompteCourant = Depends(exiger("magasin.inventaire"))) -> InventaireResume:
+    return svc.annuler_pointage(db, ref, materiel_id, operateur)
 
 
 @router.post("/{ref}/cloturer", response_model=InventaireDetail)

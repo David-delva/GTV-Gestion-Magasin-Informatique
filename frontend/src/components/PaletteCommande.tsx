@@ -111,6 +111,11 @@ function noterRecente(q: string) {
   localStorage.setItem(CLE_RECENTES, JSON.stringify(liste));
 }
 
+/** Recherches récentes liées au poste, pas au compte : à effacer à la déconnexion (poste partagé). */
+export function viderRecherchesRecentes(): void {
+  localStorage.removeItem(CLE_RECENTES);
+}
+
 interface Option {
   cle: string;
   groupe: string;

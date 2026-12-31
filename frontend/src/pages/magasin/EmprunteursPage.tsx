@@ -8,6 +8,8 @@ import { useAuth } from "@/auth/AuthContext";
 import { EnTeteTriable } from "@/components/TableauAvance";
 import { BadgeActif } from "@/components/Badges";
 import { EmprunteurForm } from "@/components/EmprunteurForm";
+import { FicheEmprunteur, PortraitEmprunteur } from "@/components/FicheEmprunteur";
+import { useFiche } from "@/components/personne/useFiche";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
 import { ConfirmDialog, Modal } from "@/components/Modal";
 import { Pagination } from "@/components/Pagination";
@@ -31,27 +33,42 @@ export function EmprunteursPage() {
   const [formulaire, setFormulaire] = useState<{ ouvert: boolean; cible?: Emprunteur }>({ ouvert: false });
   const [cibleStatut, setCibleStatut] = useState<Emprunteur | null>(null);
 
-  useEffect(() => setPage(1), [q]);
+  const { fiche, ouvrirFiche, fermerFiche } = useFiche();
+  const [service, setService] = useState("");
+  const [presence, setPresence] = useState<"1" | "0" | "">("");
+  useEffect(() => setPage(1), [q, service, presence]);
 
+  const actif = presence === "" ? undefined : presence === "1";
   const { data, isLoading, error } = useQuery({
-    queryKey: ["emprunteurs", q, page, tri.valeur],
-    queryFn: () => emprunteursApi.lister({ q, tri: tri.valeur, page, page_size: 20 }),
+    queryKey: ["emprunteurs", q, service, presence, page, tri.valeur],
+    queryFn: () => emprunteursApi.lister({ q, service: service || undefined, actif, tri: tri.valeur, page, page_size: 20 }),
     placeholderData: keepPreviousData,
+  });
+  // Services réellement saisis (champ libre), pour le filtre
+  const services = useQuery({
+    queryKey: ["emprunteurs", "services"],
+    queryFn: async () => {
+      const { items } = await emprunteursApi.lister({ page_size: 500 });
+      return [...new Set(items.map((u) => u.service).filter((v): v is string => !!v))].sort((x, y) => x.localeCompare(y, "fr"));
+    },
   });
 
   const invalider = () => queryClient.invalidateQueries({ queryKey: ["emprunteurs"] });
 
   const enregistrer = async (payload: EmprunteurPayload) => {
     try {
+      let nouveau: number | null = null;
       if (formulaire.cible) {
         await emprunteursApi.modifier(formulaire.cible.id, payload);
         toast.succes("Modifications enregistrées.");
       } else {
-        await emprunteursApi.creer(payload);
+        nouveau = (await emprunteursApi.creer(payload)).id;
         toast.succes("Emprunteur ajouté.");
       }
       await invalider();
       setFormulaire({ ouvert: false });
+      // Nouvel emprunteur : sa fiche s'ouvre pour poser la photo
+      if (nouveau !== null) ouvrirFiche(nouveau);
     } catch (e) {
       toast.erreur(messageErreur(e));
     }
@@ -84,7 +101,20 @@ export function EmprunteursPage() {
         }
       />
 
-      <div className="barre-filtres mb-4 flex justify-end">
+      <div className="barre-filtres mb-4 flex flex-wrap justify-end gap-2">
+        <select className="input w-44" aria-label="Service" value={service} onChange={(e) => setService(e.target.value)}>
+          <option value="">Tous les services</option>
+          {(services.data ?? []).map((v) => (
+            <option key={v} value={v}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <select className="input w-52" aria-label="Présence" value={presence} onChange={(e) => setPresence(e.target.value as "1" | "0" | "")}>
+          <option value="">Tous les emprunteurs</option>
+          <option value="1">Actifs</option>
+          <option value="0">Désactivés</option>
+        </select>
         <div className="relative w-80">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
@@ -105,7 +135,7 @@ export function EmprunteursPage() {
           <EtatVide
             icone={<Users className="h-10 w-10" />}
             titre="Aucun emprunteur"
-            description={q ? "Modifiez la recherche." : undefined}
+            description={q || service || presence ? "Modifiez la recherche ou les filtres." : undefined}
           />
         ) : (
           <>
@@ -123,8 +153,15 @@ export function EmprunteursPage() {
                 </thead>
                 <tbody>
                   {data.items.map((u) => (
-                    <tr key={u.id} className={!u.actif ? "opacity-60" : undefined}>
-                      <td className="font-medium text-slate-800">{u.nom_complet}</td>
+                    <tr key={u.id} className={`cursor-pointer ${u.actif ? "" : "opacity-60"}`} onClick={() => ouvrirFiche(u.id)}>
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <PortraitEmprunteur e={u} className="h-10 w-8 shrink-0 rounded-md text-xs" />
+                          <button type="button" className="text-left font-medium text-brand-700 hover:underline">
+                            {u.nom_complet}
+                          </button>
+                        </div>
+                      </td>
                       <td>{u.service ?? "—"}</td>
                       <td>{u.telephone ?? "—"}</td>
                       <td>{u.email ?? "—"}</td>
@@ -132,7 +169,7 @@ export function EmprunteursPage() {
                         <BadgeActif actif={u.actif} />
                       </td>
                       {gestion && (
-                        <td className="text-right">
+                        <td className="text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="inline-flex gap-1">
                             <button
                               type="button"
@@ -162,6 +199,11 @@ export function EmprunteursPage() {
           </>
         )}
       </div>
+
+      {/* Avant le formulaire : « Modifier » depuis la fiche l'affiche par-dessus */}
+      {fiche !== null && (
+        <FicheEmprunteur key={fiche} emprunteurId={fiche} onFermer={fermerFiche} onModifier={(u) => setFormulaire({ ouvert: true, cible: u })} />
+      )}
 
       <Modal
         ouvert={formulaire.ouvert}

@@ -163,7 +163,7 @@ export function PlanningPage() {
         }
       />
 
-      <div className="barre-filtres card mb-4 flex flex-wrap items-center gap-3 p-3">
+      <div className="barre-filtres card barre-liste mb-4 flex flex-wrap items-center gap-3 p-3">
         <div className="inline-flex" role="group" aria-label="Période">
           <button type="button" className="btn-secondary rounded-r-none px-2" onClick={() => setAncre(decaler(vue, ancre, -1))} aria-label="Période précédente">
             <ChevronLeft className="h-4 w-4" />

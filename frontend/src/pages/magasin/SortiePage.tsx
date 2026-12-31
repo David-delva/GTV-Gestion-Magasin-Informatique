@@ -161,9 +161,7 @@ export function SortiePage() {
       const idMateriel = materiel.id;
       toast.succes(`Sortie de « ${materiel.reference} » enregistrée.`, {
         libelle: "Imprimer le bon de sortie",
-        onClick: () => {
-          window.location.hash = `#/materiels/${idMateriel}?bon=${mv.id}`;
-        },
+        onClick: () => navigate(`/magasin/materiels/${idMateriel}?bon=${mv.id}`),
       });
       navigate(`/magasin/materiels/${materiel.id}`, { replace: true });
     } catch (e) {

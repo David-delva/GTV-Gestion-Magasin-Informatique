@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.core.schemas import Page, nettoyer  # noqa: F401  (Page réexporté)
+from app.core.schemas import Page, SaisieTexte, nettoyer  # noqa: F401  (Page réexporté)
 
 EtatEquipement = Literal["en_service", "en_stock", "en_pret", "en_maintenance", "reforme"]
 TypeIntervention = Literal["panne", "preventive", "installation", "autre"]
@@ -18,29 +18,21 @@ TypeRetour = Literal["retour", "mise_en_reserve"]
 ResultatIntervention = Literal["repare", "irreparable"]
 
 
-class _Texte(BaseModel):
-    """Nettoie les champs texte optionnels (espaces, chaîne vide → None)."""
-
-    @model_validator(mode="before")
-    @classmethod
-    def _nettoyer(cls, valeurs: Any) -> Any:
-        if isinstance(valeurs, dict):
-            return {k: (nettoyer(v) if isinstance(v, str) else v) for k, v in valeurs.items()}
-        return valeurs
+_Texte = SaisieTexte
 
 
 # ---------- Types d'équipement ----------
 class TypeEquipementIn(_Texte):
     nom: str = Field(min_length=1, max_length=100)
     prefixe: str | None = Field(default=None, max_length=6)
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=4000)
     actif: bool = True
 
 
 class TypeEquipementUpdate(_Texte):
     nom: str | None = Field(default=None, min_length=1, max_length=100)
     prefixe: str | None = Field(default=None, max_length=6)
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=4000)
     actif: bool | None = None
 
 
@@ -86,6 +78,8 @@ class AgentOut(BaseModel):
     telephone: str | None
     actif: bool
     nb_equipements: int = 0
+    # Nom du fichier de la photo (change à chaque remplacement) ; image : GET /agents/{id}/photo
+    photo: str | None
 
 
 # ---------- Équipements ----------
@@ -96,7 +90,7 @@ class _ChampsEquipement(_Texte):
     configuration: str | None = Field(default=None, max_length=4000)
     date_acquisition: date | None = None
     fournisseur: str | None = Field(default=None, max_length=150)
-    valeur_achat: int | None = Field(default=None, ge=0)
+    valeur_achat: int | None = Field(default=None, ge=0, le=10**12)
     fin_garantie: date | None = None
     emplacement: str | None = Field(default=None, max_length=150)
     service: str | None = Field(default=None, max_length=100)
@@ -236,7 +230,7 @@ class InterventionUpdate(_Texte):
     pieces: str | None = Field(default=None, max_length=4000)
     technicien_nom: str | None = Field(default=None, max_length=150)
     prestataire: str | None = Field(default=None, max_length=150)
-    cout: int | None = Field(default=None, ge=0)
+    cout: int | None = Field(default=None, ge=0, le=10**12)
 
 
 class ClotureInterventionIn(_Texte):
@@ -244,7 +238,7 @@ class ClotureInterventionIn(_Texte):
     actions: str | None = Field(default=None, max_length=4000)
     diagnostic: str | None = Field(default=None, max_length=4000)
     pieces: str | None = Field(default=None, max_length=4000)
-    cout: int | None = Field(default=None, ge=0)
+    cout: int | None = Field(default=None, ge=0, le=10**12)
 
 
 class AnnulationIn(_Texte):
@@ -284,11 +278,11 @@ class LogicielIn(_Texte):
     version: str | None = Field(default=None, max_length=50)
     type_licence: TypeLicence = "perpetuelle"
     reference_licence: str | None = Field(default=None, max_length=150)
-    nb_licences: int | None = Field(default=None, ge=0)
+    nb_licences: int | None = Field(default=None, ge=0, le=10**12)
     date_acquisition: date | None = None
     date_expiration: date | None = None
     fournisseur: str | None = Field(default=None, max_length=150)
-    cout: int | None = Field(default=None, ge=0)
+    cout: int | None = Field(default=None, ge=0, le=10**12)
     observations: str | None = Field(default=None, max_length=4000)
 
 
@@ -298,11 +292,11 @@ class LogicielUpdate(_Texte):
     version: str | None = Field(default=None, max_length=50)
     type_licence: TypeLicence | None = None
     reference_licence: str | None = Field(default=None, max_length=150)
-    nb_licences: int | None = Field(default=None, ge=0)
+    nb_licences: int | None = Field(default=None, ge=0, le=10**12)
     date_acquisition: date | None = None
     date_expiration: date | None = None
     fournisseur: str | None = Field(default=None, max_length=150)
-    cout: int | None = Field(default=None, ge=0)
+    cout: int | None = Field(default=None, ge=0, le=10**12)
     observations: str | None = Field(default=None, max_length=4000)
     actif: bool | None = None
 

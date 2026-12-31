@@ -28,6 +28,14 @@ export function useDeconnexionInactivite(
     dernierSignal.current = Date.now();
     const activite = () => {
       const maintenant = Date.now();
+      if (maintenant - derniere.current >= delaiMs) {
+        // Le délai était déjà dépassé avant ce mouvement : il ne doit pas faire disparaître
+        // l'expiration en remettant simplement le compteur à zéro (fenêtre entre deux vérifications
+        // périodiques, VERIFICATION_MS).
+        derniere.current = maintenant;
+        rappel.current();
+        return;
+      }
       derniere.current = maintenant;
       if (maintenant - dernierSignal.current >= SIGNAL_SERVEUR_MS) {
         dernierSignal.current = maintenant;

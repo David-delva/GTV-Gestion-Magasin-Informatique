@@ -128,7 +128,9 @@ def tableau(
             style.append(("BACKGROUND", (0, i), (-1, i), BLEU_PALE))
     if total is not None:
         style.append(("LINEABOVE", (0, -1), (-1, -1), 0.8, BLEU_FONCE))
-    t = Table(donnees, colWidths=list(largeurs), repeatRows=1)
+    # splitInRow=1 : une ligne plus haute qu'une page (texte libre long) se coupe entre les pages au
+    # lieu de faire échouer tout le document (LayoutError).
+    t = Table(donnees, colWidths=list(largeurs), repeatRows=1, splitInRow=1)
     t.setStyle(TableStyle(style))
     return t
 

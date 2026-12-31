@@ -37,7 +37,7 @@ def test_super_admin_gere_les_comptes(client, admin):
         "roles": {"magasin": "chef_magasin"}})
     assert r.status_code == 201, r.text
     assert "password" not in r.json() and "password_hash" not in r.json()
-    assert r.json()["roles"] == {"magasin": "chef_magasin", "informatique": None}
+    assert r.json()["roles"] == {"magasin": "chef_magasin", "informatique": None, "rh": None}
     cid = r.json()["id"]
     login(client, "nchef@test.ga", "Motdepasse1")
     assert client.put(f"/api/admin/comptes/{cid}/mot-de-passe", json={"nouveau_mot_de_passe": "Autre@2026"},

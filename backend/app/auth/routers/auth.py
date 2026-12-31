@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth.schemas import (
     CodeRecuperationOut,
     EtatInstallationOut,
+    GtvStockDetecteOut,
     InstallationIn,
     LoginIn,
     MoiOut,
@@ -20,7 +21,7 @@ from app.auth.services import installation, sessions
 from app.auth.services.journal import journaliser
 from app.bases.auth import get_db_auth
 from app.bases.magasin import get_db_magasin
-from app.core.deps import CompteCourant, get_compte_courant
+from app.core.deps import CompteCourant, exiger, get_compte_courant
 
 router = APIRouter(prefix="/auth", tags=["authentification"])
 
@@ -43,6 +44,15 @@ def etat_installation(
     db: Session = Depends(get_db_auth), db_magasin: Session = Depends(get_db_magasin)
 ) -> EtatInstallationOut:
     return installation.etat(db, magasin_vide(db_magasin))
+
+
+@router.get(
+    "/gtvstock-detecte", response_model=GtvStockDetecteOut, dependencies=[Depends(exiger("admin.sauvegardes"))],
+)
+def gtvstock_detecte_route(db_magasin: Session = Depends(get_db_magasin)) -> GtvStockDetecteOut:
+    """Chemin détecté une fois l'application installée (page Sauvegardes). Réservé au Super Admin :
+    GET /auth/etat-installation ne le révèle plus après l'installation (nom d'utilisateur Windows)."""
+    return GtvStockDetecteOut(gtvstock_detecte=installation.gtvstock_detecte(), magasin_vide=magasin_vide(db_magasin))
 
 
 @router.post("/installation", response_model=CodeRecuperationOut, status_code=201)

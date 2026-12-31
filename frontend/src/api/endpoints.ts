@@ -19,6 +19,7 @@ import type {
   EntreeJournalConsolide,
   EtatConstate,
   EtatInstallationOut,
+  GtvStockDetecteOut,
   EtatMateriel,
   EtatSauvegardesOut,
   ImageMateriel,
@@ -65,6 +66,7 @@ const LONG = 600_000; // sauvegardes, restaurations et imports : plusieurs minut
 // ======================================================================= Authentification
 export const authApi = {
   etatInstallation: async () => (await api.get<EtatInstallationOut>("/auth/etat-installation")).data,
+  gtvstockDetecte: async () => (await api.get<GtvStockDetecteOut>("/auth/gtvstock-detecte")).data,
   installer: async (nom_complet: string, email: string, password: string) =>
     (await api.post<CodeRecuperationOut>("/auth/installation", { nom_complet, email, password })).data,
   importerGtvStockAssistant: async () =>
@@ -168,6 +170,7 @@ export const mouvementsApi = {
 export interface FiltresEmprunteurs {
   actif?: boolean;
   q?: string;
+  service?: string;
   tri?: string;
   page?: number;
   page_size?: number;
@@ -176,6 +179,7 @@ export interface FiltresEmprunteurs {
 export const emprunteursApi = {
   lister: async (f: FiltresEmprunteurs) =>
     (await api.get<Page<Emprunteur>>("/magasin/emprunteurs", { params: nettoyer({ ...f }) })).data,
+  detail: async (id: number) => (await api.get<Emprunteur>(`/magasin/emprunteurs/${id}`)).data,
   creer: async (data: EmprunteurPayload) => (await api.post<Emprunteur>("/magasin/emprunteurs", data)).data,
   modifier: async (id: number, data: EmprunteurUpdate) =>
     (await api.put<Emprunteur>(`/magasin/emprunteurs/${id}`, data)).data,
@@ -258,7 +262,7 @@ export const comptesApi = {
 };
 
 export interface FiltresJournauxConsolides extends FiltresJournal {
-  secteur?: "securite" | "magasin" | "informatique" | "";
+  secteur?: "securite" | "magasin" | "informatique" | "rh" | "";
 }
 
 export const supervisionApi = {

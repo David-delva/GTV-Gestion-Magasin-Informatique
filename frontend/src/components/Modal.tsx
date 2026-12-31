@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { AlertTriangle, X } from "lucide-react";
 
 interface ModalProps {
@@ -7,24 +7,45 @@ interface ModalProps {
   onFermer: () => void;
   children: ReactNode;
   pied?: ReactNode;
-  largeur?: "sm" | "md" | "lg";
+  largeur?: "sm" | "md" | "lg" | "xl";
+  /** Remplace les classes du corps (marges et défilement) */
+  corps?: string;
 }
 
-const LARGEURS = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl" };
+const LARGEURS = { sm: "max-w-md", md: "max-w-xl", lg: "max-w-3xl", xl: "max-w-5xl !rounded-[16px]" };
 
-export function Modal({ ouvert, titre, onFermer, children, pied, largeur = "md" }: ModalProps) {
+// Fenêtres ouvertes, la dernière au-dessus : Échap ne ferme qu'elle
+const pile: { fermer: () => void }[] = [];
+
+function surTouche(e: KeyboardEvent) {
+  if (e.key === "Escape") pile[pile.length - 1]?.fermer();
+}
+
+function useEchap(ouvert: boolean, onFermer: () => void) {
+  const dernier = useRef(onFermer);
+  dernier.current = onFermer;
   useEffect(() => {
     if (!ouvert) return;
-    const surTouche = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onFermer();
+    // Inscrite à l'ouverture seulement : l'ordre de la pile reste l'ordre d'affichage
+    const fenetre = { fermer: () => dernier.current() };
+    pile.push(fenetre);
+    if (pile.length === 1) window.addEventListener("keydown", surTouche);
+    return () => {
+      pile.splice(pile.indexOf(fenetre), 1);
+      if (pile.length === 0) window.removeEventListener("keydown", surTouche);
     };
-    window.addEventListener("keydown", surTouche);
-    return () => window.removeEventListener("keydown", surTouche);
-  }, [ouvert, onFermer]);
+  }, [ouvert]);
+}
+
+export function Modal({ ouvert, titre, onFermer, children, pied, largeur = "md", corps }: ModalProps) {
+  useEchap(ouvert, onFermer);
 
   if (!ouvert) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-brand-950/60 p-2 sm:p-4" onMouseDown={onFermer}>
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center bg-brand-950/60 p-2 sm:p-4 ${largeur === "xl" ? "backdrop-blur-sm" : ""}`}
+      onMouseDown={onFermer}
+    >
       <div
         role="dialog"
         aria-modal="true"
@@ -39,7 +60,7 @@ export function Modal({ ouvert, titre, onFermer, children, pied, largeur = "md" 
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto px-4 py-4 sm:px-5">{children}</div>
+        <div className={corps ?? "overflow-y-auto px-4 py-4 sm:px-5"}>{children}</div>
         {pied && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-4 py-3 sm:px-5">{pied}</div>}
       </div>
     </div>

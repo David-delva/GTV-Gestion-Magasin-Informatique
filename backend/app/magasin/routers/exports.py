@@ -22,6 +22,11 @@ router = APIRouter(prefix="/exports", tags=["magasin : exports"], dependencies=[
 EtatFiltre = Literal["disponible", "en_pret", "en_reparation", "hors_service"]
 
 
+def _exporter(db: Session, compte: CompteCourant, format_: str, cible: str, filtres: dict | None = None) -> None:
+    journaliser(db, compte, "EXPORT", cible, None, {"format": format_, **(filtres or {})})
+    db.commit()
+
+
 def _xlsx(contenu: bytes, nom: str) -> Response:
     return Response(
         content=contenu,
@@ -39,9 +44,11 @@ def materiels(
     categorie_id: int | None = None,
     etat: EtatFiltre | None = None,
     ids: str | None = None,
+    compte: CompteCourant = Depends(exiger("magasin.exports")),
     db: Session = Depends(get_db),
 ) -> Response:
     contenu = svc.xlsx_materiels(db, q=q, categorie_id=categorie_id, etat=etat, ids=ids_selection(ids))
+    _exporter(db, compte, "Excel", "materiels")
     return _xlsx(contenu, f"materiel_{svc.horodatage()}.xlsx")
 
 
@@ -53,6 +60,7 @@ def mouvements(
     en_retard: bool | None = None,
     date_debut: date | None = None,
     date_fin: date | None = None,
+    compte: CompteCourant = Depends(exiger("magasin.exports")),
     db: Session = Depends(get_db),
 ) -> Response:
     if date_debut and date_fin and date_debut > date_fin:
@@ -66,17 +74,24 @@ def mouvements(
         date_debut=date_debut,
         date_fin=date_fin,
     )
+    _exporter(db, compte, "Excel", "mouvements")
     return _xlsx(contenu, f"mouvements_{svc.horodatage()}.xlsx")
 
 
 @router.get("/rapport.xlsx")
-def rapport(date_debut: date | None = None, date_fin: date | None = None, db: Session = Depends(get_db)) -> Response:
-    return _xlsx(svc.xlsx_rapport(db, date_debut, date_fin), f"rapport_{svc.horodatage()}.xlsx")
+def rapport(date_debut: date | None = None, date_fin: date | None = None,
+           compte: CompteCourant = Depends(exiger("magasin.exports")), db: Session = Depends(get_db)) -> Response:
+    contenu = svc.xlsx_rapport(db, date_debut, date_fin)
+    _exporter(db, compte, "Excel", "rapport")
+    return _xlsx(contenu, f"rapport_{svc.horodatage()}.xlsx")
 
 
 @router.get("/inventaires/{ref}.xlsx")
-def inventaire(ref: str, db: Session = Depends(get_db)) -> Response:
-    return _xlsx(svc.xlsx_inventaire(db, ref), f"inventaire_{ref}.xlsx")
+def inventaire(ref: str, compte: CompteCourant = Depends(exiger("magasin.exports")),
+               db: Session = Depends(get_db)) -> Response:
+    contenu = svc.xlsx_inventaire(db, ref)
+    _exporter(db, compte, "Excel", "inventaire", {"reference": ref})
+    return _xlsx(contenu, f"inventaire_{ref}.xlsx")
 
 
 # ---------- Rapports PDF ----------
@@ -95,15 +110,18 @@ def _pdf(contenu: bytes, nom: str) -> Response:
 @router.get("/etat-stock.pdf")
 def pdf_etat_stock(compte: CompteCourant = Depends(exiger("magasin.exports")),
                    db: Session = Depends(get_db)) -> Response:
-    return _pdf(svc_pdf.etat_stock(db, auteur=compte.nom_complet), f"etat_stock_{pdf.horodatage()}.pdf")
+    contenu = svc_pdf.etat_stock(db, auteur=compte.nom_complet)
+    _exporter(db, compte, "PDF", "etat_stock")
+    return _pdf(contenu, f"etat_stock_{pdf.horodatage()}.pdf")
 
 
 @router.get("/rapport.pdf")
 def pdf_rapport(date_debut: date | None = None, date_fin: date | None = None,
                 compte: CompteCourant = Depends(exiger("magasin.exports")),
                 db: Session = Depends(get_db)) -> Response:
-    return _pdf(svc_pdf.rapport_periode(db, date_debut, date_fin, auteur=compte.nom_complet),
-                f"rapport_magasin_{pdf.horodatage()}.pdf")
+    contenu = svc_pdf.rapport_periode(db, date_debut, date_fin, auteur=compte.nom_complet)
+    _exporter(db, compte, "PDF", "rapport")
+    return _pdf(contenu, f"rapport_magasin_{pdf.horodatage()}.pdf")
 
 
 # ---------- Listes PDF (mêmes filtres que les exports Excel) ----------
@@ -118,6 +136,7 @@ def pdf_materiels(
 ) -> Response:
     contenu = listes_pdf.materiels(db, q=q, categorie_id=categorie_id, etat=etat, ids=ids_selection(ids),
                                    auteur=compte.nom_complet)
+    _exporter(db, compte, "PDF", "materiels")
     return _pdf(contenu, f"materiel_{pdf.horodatage()}.pdf")
 
 
@@ -138,13 +157,16 @@ def pdf_mouvements(
         db, auteur=compte.nom_complet, materiel_id=materiel_id, emprunteur_id=emprunteur_id, en_cours=en_cours,
         en_retard=en_retard, date_debut=date_debut, date_fin=date_fin,
     )
+    _exporter(db, compte, "PDF", "mouvements")
     return _pdf(contenu, f"mouvements_{pdf.horodatage()}.pdf")
 
 
 @router.get("/inventaires/{ref}.pdf")
 def pdf_inventaire(ref: str, compte: CompteCourant = Depends(exiger("magasin.exports")),
                    db: Session = Depends(get_db)) -> Response:
-    return _pdf(listes_pdf.inventaire(db, ref, auteur=compte.nom_complet), f"inventaire_{ref}.pdf")
+    contenu = listes_pdf.inventaire(db, ref, auteur=compte.nom_complet)
+    _exporter(db, compte, "PDF", "inventaire", {"reference": ref})
+    return _pdf(contenu, f"inventaire_{ref}.pdf")
 
 
 
@@ -161,8 +183,10 @@ def _filtres_reservations(statut: str | None, du: date | None, au: date | None, 
 @router.get("/reservations.xlsx")
 def reservations_xlsx(statut: StatutReservationFiltre | None = None, du: date | None = None,
                       au: date | None = None, q: str | None = None, ids: str | None = None,
+                      compte: CompteCourant = Depends(exiger("magasin.exports")),
                       db: Session = Depends(get_db)) -> Response:
     contenu = svc.xlsx_reservations(db, **_filtres_reservations(statut, du, au, q, ids))
+    _exporter(db, compte, "Excel", "reservations")
     return _xlsx(contenu, f"reservations_{svc.horodatage()}.xlsx")
 
 
@@ -172,6 +196,7 @@ def reservations_pdf(statut: StatutReservationFiltre | None = None, du: date | N
                      compte: CompteCourant = Depends(exiger("magasin.exports")),
                      db: Session = Depends(get_db)) -> Response:
     contenu = listes_pdf.reservations(db, auteur=compte.nom_complet, **_filtres_reservations(statut, du, au, q, ids))
+    _exporter(db, compte, "PDF", "reservations")
     return _pdf(contenu, f"reservations_{pdf.horodatage()}.pdf")
 
 

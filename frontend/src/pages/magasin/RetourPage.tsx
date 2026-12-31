@@ -74,9 +74,7 @@ export function RetourPage() {
       );
       toast.succes(`Retour de « ${res.materiel_reference} » enregistré (${libelleEtatRetour(res.etat_retour)}).`, {
         libelle: "Imprimer le bon de retour",
-        onClick: () => {
-          window.location.hash = `#/materiels/${res.materiel_id}?bon=${res.id}`;
-        },
+        onClick: () => navigate(`/magasin/materiels/${res.materiel_id}?bon=${res.id}`),
       });
       navigate(`/magasin/materiels/${res.materiel_id}`, { replace: true });
     },

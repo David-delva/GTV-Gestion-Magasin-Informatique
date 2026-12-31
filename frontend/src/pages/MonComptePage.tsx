@@ -96,6 +96,7 @@ export function MonComptePage() {
               <>
                 {user.roles.magasin && <BadgeRole role={user.roles.magasin} prefixe="Magasin" />}
                 {user.roles.informatique && <BadgeRole role={user.roles.informatique} prefixe="Informatique" />}
+                {user.roles.rh && <BadgeRole role={user.roles.rh} prefixe="RH" />}
               </>
             )}
           </div>

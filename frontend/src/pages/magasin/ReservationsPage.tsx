@@ -113,7 +113,7 @@ export function ReservationsPage() {
         }
       />
 
-      <div className="barre-grille card mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-[1fr_220px]">
+      <div className="barre-grille card barre-liste mb-4 grid grid-cols-1 gap-3 p-4 sm:grid-cols-[1fr_220px]">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-5 w-5 text-slate-400" />
           <input

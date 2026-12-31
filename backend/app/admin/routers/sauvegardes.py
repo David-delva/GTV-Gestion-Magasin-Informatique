@@ -1,4 +1,7 @@
-"""Sauvegardes, restauration et destination externe (Super Admin)."""
+"""Sauvegardes, restauration et destination externe.
+
+Créer et lister : Super Admin et administrateurs de secteur. Tout le reste : Super Admin.
+"""
 from __future__ import annotations
 
 import asyncio
@@ -28,13 +31,13 @@ def _confirmer(texte: str) -> None:
         raise ErreurMetier("Confirmation manquante : tapez RESTAURER pour confirmer la restauration.")
 
 
-@router.get("", response_model=EtatSauvegardesOut, dependencies=[Depends(exiger("admin.sauvegardes"))])
+@router.get("", response_model=EtatSauvegardesOut, dependencies=[Depends(exiger("admin.creer_sauvegarde"))])
 def etat() -> EtatSauvegardesOut:
     return svc.etat()
 
 
 @router.post("", response_model=SauvegardeOut, status_code=201)
-async def creer(operateur: CompteCourant = Depends(exiger("admin.sauvegardes"))) -> SauvegardeOut:
+async def creer(operateur: CompteCourant = Depends(exiger("admin.creer_sauvegarde"))) -> SauvegardeOut:
     return await asyncio.to_thread(svc.creer, "manuelle", operateur)
 
 
@@ -43,8 +46,9 @@ def tester_destination(data: DestinationIn) -> dict[str, str]:
     return {"detail": svc.tester_destination(data.destination)}
 
 
-@router.get("/{nom}", dependencies=[Depends(exiger("admin.sauvegardes"))])
-def telecharger(nom: str) -> FileResponse:
+@router.get("/{nom}")
+def telecharger(nom: str, operateur: CompteCourant = Depends(exiger("admin.sauvegardes"))) -> FileResponse:
+    svc.journaliser_telechargement(operateur, nom)
     return FileResponse(svc.chemin(nom), media_type="application/zip", filename=nom)
 
 

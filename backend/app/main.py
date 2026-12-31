@@ -4,6 +4,7 @@
     /api/admin/...           Super Admin : comptes, rôles, paramètres, journaux, sauvegardes
     /api/magasin/...         secteur Magasin
     /api/informatique/...    secteur Informatique
+    /api/rh/...              secteur Ressources humaines
 """
 from __future__ import annotations
 
@@ -54,7 +55,7 @@ async def _sauvegardes_automatiques() -> None:
 
 
 def demarrer_donnees() -> None:
-    """Crée l'arborescence locale, protège le dossier et initialise les trois bases."""
+    """Crée l'arborescence locale, protège le dossier et initialise les bases."""
     from app.admin.services.sauvegardes import reprendre_bascule_interrompue
     from app.auth.services import horloge
     from app.bases.registre import AUTH, initialiser_tout
@@ -81,7 +82,7 @@ def expliquer_erreur_base(exc: BaseException) -> str:
 
 
 def diagnostic_demarrage() -> list[str]:
-    """Contrôles faits avant d'ouvrir la fenêtre. Liste vide : les trois bases sont utilisables.
+    """Contrôles faits avant d'ouvrir la fenêtre. Liste vide : toutes les bases sont utilisables.
 
     Les bases sont refermées à la fin : le serveur les rouvre à son démarrage.
     """
@@ -190,9 +191,12 @@ def create_app() -> FastAPI:
         app.include_router(module.router, prefix="/api/magasin")
     from app.admin.routers import tous as admin_tous
     from app.informatique.routers import tous as informatique_tous
+    from app.rh.routers import tous as rh_tous
 
     for routeur in informatique_tous.ROUTEURS:
         app.include_router(routeur, prefix="/api/informatique")
+    for routeur in rh_tous.ROUTEURS:
+        app.include_router(routeur, prefix="/api/rh")
     for routeur in admin_tous.ROUTEURS:
         app.include_router(routeur, prefix="/api/admin")
     for routeur in admin_tous.ROUTEURS_API:

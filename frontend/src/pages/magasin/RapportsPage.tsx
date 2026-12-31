@@ -1,29 +1,19 @@
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { BarChart3, FileSpreadsheet, FileText, Printer } from "lucide-react";
 import { statsApi } from "@/api/endpoints";
 import { messageErreur } from "@/api/client";
+import { Barres } from "@/components/Barres";
 import { BoutonToutExporter } from "@/components/BoutonsExport";
+import { Bandeau, Carte } from "@/components/Carte";
 import { Chargement, EnTetePage, EtatVide, MessageErreur } from "@/components/Feedback";
+import { Panneau } from "@/components/Panneau";
 import { useToast } from "@/components/Toast";
 import { PAGE_A4, ZoneImpression } from "@/components/ZoneImpression";
 import { aujourdhui, dureeLisible, formatDate, formatDateHeure } from "@/lib/format";
 import { telecharger } from "@/lib/telecharger";
 import { useAuth } from "@/auth/AuthContext";
 import type { Rapport } from "@/types";
-
-// Série de couleurs des graphiques : bleus de la charte GTV d'abord, puis teintes distinctes
-const COULEURS = ["#3d55a5", "#7bb2e0", "#10b981", "#e0353c", "#f59e0b", "#2f4389", "#14b8a6", "#677285", "#a855f7", "#f97316"];
-
-function Indicateur({ titre, valeur, rouge = false }: { titre: string; valeur: string | number; rouge?: boolean }) {
-  return (
-    <div className={`card p-5 ${rouge ? "bg-red-50" : ""}`}>
-      <div className={`text-2xl font-bold ${rouge ? "text-red-700" : "text-brand-900"}`}>{valeur}</div>
-      <div className="text-sm text-slate-500">{titre}</div>
-    </div>
-  );
-}
 
 function TableauImpression({ titre, entetes, lignes }: { titre: string; entetes: string[]; lignes: (string | number)[][] }) {
   return (
@@ -143,7 +133,7 @@ export function RapportsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <EnTetePage
         titre="Rapports"
         sousTitre={data ? `Période du ${formatDate(data.date_debut)} au ${formatDate(data.date_fin)}` : undefined}
@@ -227,78 +217,32 @@ export function RapportsPage() {
         <Chargement />
       ) : !data ? null : (
         <>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            <Indicateur titre="Sorties" valeur={data.nb_sorties} />
-            <Indicateur titre="Retours" valeur={data.nb_retours} />
-            <Indicateur titre="Prêts en retard" valeur={data.nb_retards} rouge={data.nb_retards > 0} />
-            <Indicateur titre="Durée moyenne d'un prêt" valeur={dureeLisible(data.duree_moyenne_heures)} />
-          </div>
+          <Bandeau className="grid-cols-2 lg:grid-cols-4">
+            <Carte titre="Sorties" valeur={data.nb_sorties} />
+            <Carte titre="Retours" valeur={data.nb_retours} />
+            <Carte titre="Prêts en retard" valeur={data.nb_retards} alerte={data.nb_retards > 0} />
+            <Carte titre="Durée moyenne d'un prêt" valeur={dureeLisible(data.duree_moyenne_heures)} />
+          </Bandeau>
 
           {data.nb_sorties === 0 ? (
             <div className="card">
               <EtatVide icone={<BarChart3 className="h-10 w-10" />} titre="Aucune sortie sur cette période" description="Élargissez la période pour afficher les statistiques." />
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-              <div className="card p-5">
-                <h2 className="mb-4 font-semibold text-brand-900">Top 10 des matériels les plus sortis</h2>
-                <ResponsiveContainer width="100%" height={Math.max(220, data.top_materiels.length * 36)}>
-                  <BarChart data={data.top_materiels} layout="vertical" margin={{ left: 20, right: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                    <XAxis type="number" allowDecimals={false} />
-                    <YAxis type="category" dataKey="reference" width={110} tick={{ fontSize: 12 }} />
-                    <Tooltip
-                      formatter={(v: number) => [v, "Sorties"]}
-                      labelFormatter={(ref: string) => {
-                        const m = data.top_materiels.find((x) => x.reference === ref);
-                        return m ? `${m.reference} · ${m.designation}` : ref;
-                      }}
-                    />
-                    <Bar dataKey="nb_sorties" name="Sorties" fill="#3d55a5" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="card p-5">
-                <h2 className="mb-4 font-semibold text-brand-900">Sorties par catégorie</h2>
-                <ResponsiveContainer width="100%" height={320}>
-                  <PieChart>
-                    <Pie data={data.par_categorie} dataKey="nb_sorties" nameKey="categorie" outerRadius={110} label={({ value }: { value: number }) => value}>
-                      {data.par_categorie.map((c, i) => (
-                        <Cell key={c.categorie} fill={COULEURS[i % COULEURS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(v: number) => [v, "Sorties"]} />
-                    <Legend />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="card overflow-hidden xl:col-span-2">
-                <div className="border-b border-slate-200 px-5 py-3">
-                  <h2 className="font-semibold text-brand-900">Top emprunteurs</h2>
-                </div>
-                <table className="table-base">
-                  <thead>
-                    <tr>
-                      <th>#</th>
-                      <th>Emprunteur</th>
-                      <th>Service</th>
-                      <th className="!text-right">Sorties</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.top_emprunteurs.map((e, i) => (
-                      <tr key={e.emprunteur_id}>
-                        <td className="text-slate-400">{i + 1}</td>
-                        <td className="font-medium">{e.nom_complet}</td>
-                        <td>{e.service ?? "—"}</td>
-                        <td className="text-right font-semibold text-brand-800">{e.nb_sorties}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+              <Panneau titre="Matériels les plus sortis" compteur={data.top_materiels.length} className="max-h-[32rem]">
+                <Barres
+                  lignes={data.top_materiels.map((m) => ({ cle: m.reference, libelle: m.reference, detail: m.designation, nombre: m.nb_sorties }))}
+                />
+              </Panneau>
+              <Panneau titre="Sorties par catégorie" compteur={data.par_categorie.length} className="max-h-[32rem]">
+                <Barres lignes={data.par_categorie.map((c) => ({ cle: c.categorie, libelle: c.categorie, nombre: c.nb_sorties }))} />
+              </Panneau>
+              <Panneau titre="Principaux emprunteurs" compteur={data.top_emprunteurs.length} className="max-h-[32rem]">
+                <Barres
+                  lignes={data.top_emprunteurs.map((e) => ({ cle: e.emprunteur_id, libelle: e.nom_complet, detail: e.service, nombre: e.nb_sorties }))}
+                />
+              </Panneau>
             </div>
           )}
         </>

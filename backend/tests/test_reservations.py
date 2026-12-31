@@ -5,6 +5,7 @@ import io
 import zipfile
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import text, update
 
 from app.bases import utcnow
@@ -171,7 +172,7 @@ def test_non_honoree_calculee(client, magasinier, emprunteur, db):
     assert client.get(f"{API}/compteurs", headers=magasinier).json()["non_honorees"] == 1
 
 
-def test_planning_et_a_preparer(client, magasinier, emprunteur):
+def test_planning_et_a_preparer(client, magasinier, emprunteur, monkeypatch):
     m1 = creer_materiel(client, magasinier, reference="PL1")
     creer_materiel(client, magasinier, reference="PL2")
     res = _reserver(client, magasinier, emprunteur.id, [m1["id"]], 1, 30).json()
@@ -183,6 +184,14 @@ def test_planning_et_a_preparer(client, magasinier, emprunteur):
     p = client.get(f"{API}/planning?du={du}&au={au}&occupes_seulement=true", headers=magasinier).json()
     assert [m["reference"] for m in p["materiels"]] == ["PL1"]
     assert client.get(f"{API}/planning?du={au}&au={du}", headers=magasinier).status_code == 400
+    # « Aujourd'hui » = jour local du début : sinon, après 23 h, le début (dans 1 h) tombe le lendemain.
+    from datetime import datetime
+
+    from app.core.commun import fuseau_local
+    from app.magasin.services import reservations as service
+
+    jour_debut = datetime.fromisoformat(res["date_debut"].replace("Z", "+00:00")).astimezone(fuseau_local()).date()
+    monkeypatch.setattr(service, "aujourd_hui_local", lambda: jour_debut)
     assert [r["id"] for r in client.get(f"{API}/a-preparer", headers=magasinier).json()] == [res["id"]]
 
 
@@ -224,20 +233,28 @@ def test_exports_et_archive(client, magasinier, emprunteur):
     assert {"reservations.pdf", "reservations.xlsx"} <= set(zf.namelist())
 
 
-def test_migration_v1_vers_v2(racine):
-    """Une base Magasin v1 (sans tables de réservation) passe en v2 sans perte."""
+@pytest.mark.parametrize("depart", [1, 2])
+def test_migration_depuis_v1_et_v2(racine, depart):
+    """Une base Magasin v1 (sans réservations) ou v2 (sans état figé des inventaires) est mise à jour sans perte."""
     from app.bases.registre import MAGASIN, fermer_tout
 
     MAGASIN.initialiser()
     with MAGASIN.engine().begin() as cnx:
-        cnx.execute(text("DROP TABLE reservation_lignes"))
-        cnx.execute(text("DROP TABLE reservations"))
+        if depart == 1:
+            cnx.execute(text("DROP TABLE reservation_lignes"))
+            cnx.execute(text("DROP TABLE reservations"))
+        cnx.execute(text("ALTER TABLE inventaires DROP COLUMN etat_attendu"))
         cnx.execute(text("DELETE FROM schema_version"))
-        cnx.execute(text("INSERT INTO schema_version VALUES (1, '2026-01-01')"))
+        cnx.execute(text("INSERT INTO schema_version VALUES (:v, '2026-01-01')"), {"v": depart})
         cnx.execute(text("INSERT INTO emprunteurs (nom_complet, actif) VALUES ('Ancien', 1)"))
+        cnx.execute(text("INSERT INTO materiels (id, reference, designation, etat, created_at) "
+                         "VALUES (1, 'A-1', 'Caméra', 'disponible', '2026-01-01')"))
+        cnx.execute(text("INSERT INTO inventaires (materiel_id, reference_session, date_inventaire, present) "
+                         "VALUES (1, 'INV-1', '2026-01-01', 1)"))
     fermer_tout()
     MAGASIN.initialiser()
     with MAGASIN.engine().connect() as cnx:
-        assert cnx.execute(text("SELECT MAX(version) FROM schema_version")).scalar() == 2
+        assert cnx.execute(text("SELECT MAX(version) FROM schema_version")).scalar() == MAGASIN.version == 4
+        assert cnx.execute(text("SELECT reference_session, etat_attendu FROM inventaires")).all() == [("INV-1", None)]
         assert cnx.execute(text("SELECT COUNT(*) FROM reservations")).scalar() == 0
         assert cnx.execute(text("SELECT COUNT(*) FROM emprunteurs WHERE nom_complet = 'Ancien'")).scalar() == 1
